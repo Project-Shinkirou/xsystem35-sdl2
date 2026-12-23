@@ -16,3 +16,13 @@ target_link_options(xsystem35 PRIVATE
   -Wl,--wrap=SDL_OpenAudioDevice -Wl,--wrap=SDL_PauseAudioDevice -Wl,--wrap=SDL_CloseAudioDevice
   "SHELL:--embed-file ${PROJECT_SOURCE_DIR}/fonts/MTLc3m.ttf@/bundled/MTLc3m.ttf"
   "SHELL:--embed-file ${PROJECT_SOURCE_DIR}/fonts/mincho.ttf@/bundled/mincho.ttf")
+
+# Emscripten builds ports with a clean environment. Compile the SDL video
+# dispatcher and dummy backend here so the linker selects them before libSDL2.
+file(TO_CMAKE_PATH "$ENV{EM_CACHE}/ports/sdl2/SDL-release-2.32.10" sdl_root)
+file(GLOB dummy_backend "${sdl_root}/src/video/dummy/*.c")
+set(video_dispatch "${sdl_root}/src/video/SDL_video.c")
+target_sources(xsystem35 PRIVATE ${video_dispatch} ${dummy_backend})
+set_source_files_properties(${video_dispatch} ${dummy_backend} PROPERTIES
+  COMPILE_DEFINITIONS SDL_VIDEO_DRIVER_DUMMY=1
+  INCLUDE_DIRECTORIES "${sdl_root};${sdl_root}/include")

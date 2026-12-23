@@ -32,9 +32,9 @@ Packaging uses Python pefile to follow PE imports and delay imports, then hashes
 | Text | texthook.c → caption v1 on state calls | UTF-8 page text up to 8192 bytes. No translation replacement. Windows retains upstream system and embedded FreeType choices. |
 | Storage | HostDirectoriesV1 data directory plus per-game subfolder | Slot and skip paths redirected after resource discovery including GR overrides. Local filesystem only. No virtual file provider or sandbox guarantee. |
 | Lifecycle | Worker stop flag, bounded graceful quit, forced fallback, audio thread join | First frame required within 15 seconds. Session open, repeated close cycles and saves require real sample validation. |
-| Linux/macOS | Same C++ adapter with posix_spawn and private shared memory | Linux ABI and POSIX transport passed. No complete executable-mode package or macOS verification. |
+| Linux/macOS | Same C++ adapter with posix_spawn and private shared memory | Linux engine link, ABI, POSIX transport and ZIP modes passed. System dependencies required. Manager extraction and macOS unverified. |
 | Android | Upstream Android uses SDL3 | NDK arm64 component compilation passed. Needs an in-process SDL3 lifecycle and host surface binding. |
-| Web | [kichikuou/web](https://github.com/kichikuou/web/tree/a8dce53d771e637d793336d6f8babb8fd0e06e98) shell/moduleloader.ts, loader.ts and datafile.ts | web-files.mjs implements gameFiles preRun, readAt, Gothic loading, save and patton sync for Worker storage. Worker C++ bindings, scheduler and SDL_mixer objects linked relocatably with the CoreKit browser SDK. Full WASM and Worker runtime pending. |
+| Web | [kichikuou/web](https://github.com/kichikuou/web/tree/a8dce53d771e637d793336d6f8babb8fd0e06e98) shell/moduleloader.ts, loader.ts and datafile.ts | web-files.mjs implements gameFiles preRun, readAt, Gothic loading, save and patton sync for Worker storage. Complete WASM link and Chrome module Worker installation, readback, ABI and empty open passed with candidate Manager distribution logic. See [platform checks](platforms.md). |
 
 ## Manager coordination
 

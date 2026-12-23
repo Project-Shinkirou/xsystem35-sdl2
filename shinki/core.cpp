@@ -293,9 +293,13 @@ struct Session {
     if (ptr == MAP_FAILED)
       throw 1;
     l = (Link *)ptr;
-    auto exe = (module_dir() / "xsystem35").string();
-    const char *args[] = {exe.c_str(),  id.c_str(), game.c_str(), "-savedir",
-                          save.c_str(), "-Me",      nullptr};
+    auto dir = module_dir();
+    auto exe = (dir / "xsystem35").string();
+    auto gothic = (dir / "fonts/MTLc3m.ttf").string();
+    auto mincho = (dir / "fonts/mincho.ttf").string();
+    const char *args[] = {exe.c_str(), id.c_str(), game.c_str(), "-savedir",
+                          save.c_str(), "-Me", "-ttfont_gothic", gothic.c_str(),
+                          "-ttfont_mincho", mincho.c_str(), nullptr};
     pid_t pid;
     if (posix_spawn(&pid, exe.c_str(), nullptr, nullptr, (char **)args,
                     environ))
