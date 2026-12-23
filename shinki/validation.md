@@ -9,3 +9,20 @@ Producer implementation 50197f8b278bbee30be410626146fa317cbaf08d based on upstre
 - E:\Games recursive *.ald search returned zero. 无样本，未做游戏实测。 No substitute game generated. Node syntax check passed for web-files.mjs. No non-Windows binaries or WASM package built.
 
 Checkpoint: Windows module and transport validated separately. Manager integration requires central system35 family registration and directory detection. Validate with a matching lawful sample before claiming game support. Other platform and Worker gaps are listed in README.md.
+
+## Source and package review
+
+The checked Windows package maps to 50197f8b278bbee30be410626146fa317cbaf08d by build history and artifact comparison. The manifest has no embedded commit attestation. All 106 declared payload hashes and the detached manifest matched. The archive DLL and worker matched the locally linked files byte for byte.
+
+| Payload | SHA-256 |
+| --- | --- |
+| shinki_emu_xsystem35.dll | 67667cf62005c959fd76c3ab178b9a41da00ae0c699f444983f8a2dba31df3b4 |
+| xsystem35.exe | bfc22ef12b2f6cf42d9cfb8c9a8c97c12169da000e0fbbc059d41642488a282d |
+
+The Manager integration owner separately confirmed Windows package installation and automatic core selection with the candidate family registration. The stock Manager 0.7.0 recognition boundary recorded above remains relevant. No game was launched. These checks establish neither gameplay compatibility nor audible playback.
+
+The subsequent local development revision 1c8d289517b9d1b8c30ab360922454dcc7dca74e changed frame readiness and added Worker code. It is outside this Windows source snapshot and needs another full Windows build. Its Linux ABI loader and SDL transport checks passed. Linux engine entry and mixer objects, Android arm64 entry, drawing, save and MIDI objects, and eight relocatable Web objects compiled. No complete Linux runtime package, Android Manager core, installable Web package or macOS build was verified.
+
+### Source distribution scope
+
+The adaptation changes are GPL-2.0-or-later, consistent with the notice in src/xsystem35.c. Preserve upstream notices and the separate licenses for microui and nanojpeg. The inherited MTLc3m font includes the Android Apache 2.0 notice. The current Mincho font uses the IPA Font License v1.0. The older Mincho OTF in upstream history has its own SIL Open Font License 1.1 notice. See licenses/, fonts/rename_font.py and the original history. The test directory contains upstream unit scenarios and their xsys35c inputs, documented in test/README.md. No local game, private save, SDK cache, new executable or runtime DLL is included in this source change. Any binary release needs its own dependency, corresponding source and font redistribution review.

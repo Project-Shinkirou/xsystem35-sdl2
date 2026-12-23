@@ -167,3 +167,7 @@ into its `docs` directory.
 ### Android
 
 See [android/README.md](android/).
+
+## ShinkiEMU Windows source candidate
+
+This branch carries the desktop producer from 50197f8b278bbee30be410626146fa317cbaf08d, based on kichikuou/xsystem35-sdl2 4cabebfdfe97a0aaeffc16acb2c3db112465f5a6. Build and integration notes are in [shinki/README.md](shinki/README.md). See [the verification record](shinki/validation.md) for package hashes, test scope and platform limits. The original upstream branches and build defaults are unchanged.
