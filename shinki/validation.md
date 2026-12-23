@@ -1,0 +1,11 @@
+# Candidate evidence
+
+Producer implementation 50197f8b278bbee30be410626146fa317cbaf08d based on upstream 4cabebfdfe97a0aaeffc16acb2c3db112465f5a6. See README.md in this directory for coverage and build instructions.
+
+- Windows x64, GCC 15.2, Ninja Release -j2, exclusive batch build lock. 159 upstream build steps followed by nine adapter compile and link steps. No system dependency installation. Local MSYS2 UCRT64 dependencies checked against repository SHA-256 metadata. Debugger disabled. Both SDL_mixer MIDI and PortMidi compiled.
+- Candidate output under .local/dist. Standalone v2 core.json SHA-256 2a036c50dae7391f09f3eb130a2a76bde925073959b1b5cb8754af39ed6e48a7. xsystem35-win64.zip SHA-256 31852acb1c7376b1f4e417a1661243cd79fb0c0fcf8b127ef2a86a27ea5f4b3d. Verified CRC, 106 payload hashes, unique case-insensitive names and identical sidecar. Local build output excluded from Git.
+- Extracted ZIP, PATH restricted to System32. check.exe loaded the DLL and reported shinki-emu-xsystem35 / system35 / 53484b4900040002 OK. SDL check passed RGBA, key, caption append and reset, dummy clock with 1536 stereo frames at 48000 Hz. The worker without its launch arguments exited 64 as intended. No game, speaker or audible MIDI evidence.
+- Official ShinkiEMU-Manager-0.7.0-windows-x86_64.zip SHA-256 3495eeb6669e2269a9a814a8de15f4da84c974e88b32db8a824078da6e849b03 verified against release metadata. The unchanged executable reported 0.7.0. A negative headless check with an empty directory, --frames 1 and --audio-device nullaudiodevice returned SHINKI_EMU_GAME_ENGINE_UNRECOGNIZED for the ZIP. Source/Programs/shinki-emu-headless/src/lib.rs checks recognition before library load. No Manager session or installation success is inferred.
+- E:\Games recursive *.ald search returned zero. 无样本，未做游戏实测。 No substitute game generated. Node syntax check passed for web-files.mjs. No non-Windows binaries or WASM package built.
+
+Checkpoint: Windows module and transport validated separately. Manager integration requires central system35 family registration and directory detection. Validate with a matching lawful sample before claiming game support. Other platform and Worker gaps are listed in README.md.
