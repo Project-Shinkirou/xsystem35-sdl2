@@ -21,8 +21,21 @@ The checked Windows package maps to 50197f8b278bbee30be410626146fa317cbaf08d by 
 
 The Manager integration owner separately confirmed Windows package installation and automatic core selection with the candidate family registration. The stock Manager 0.7.0 recognition boundary recorded above remains relevant. No game was launched. These checks establish neither gameplay compatibility nor audible playback.
 
-The subsequent local development revision 1c8d289517b9d1b8c30ab360922454dcc7dca74e changed frame readiness and added Worker code. It is outside this Windows source snapshot and needs another full Windows build. Its Linux ABI loader and SDL transport checks passed. Linux engine entry and mixer objects, Android arm64 entry, drawing, save and MIDI objects, and eight relocatable Web objects compiled. No complete Linux runtime package, Android Manager core, installable Web package or macOS build was verified.
+At the earlier checkpoint, development revision 1c8d289517b9d1b8c30ab360922454dcc7dca74e changed frame readiness and added Worker code. It is outside this Windows source snapshot and needs another full Windows build. Its Linux ABI loader and SDL transport checks passed. Linux engine entry and mixer objects, Android arm64 entry, drawing, save and MIDI objects, and eight relocatable Web objects compiled. No complete Linux runtime package, Android Manager core, installable Web package or macOS build was verified.
 
 ### Source distribution scope
 
 The adaptation changes are GPL-2.0-or-later, consistent with the notice in src/xsystem35.c. Preserve upstream notices and the separate licenses for microui and nanojpeg. The inherited MTLc3m font includes the Android Apache 2.0 notice. The current Mincho font uses the IPA Font License v1.0. The older Mincho OTF in upstream history has its own SIL Open Font License 1.1 notice. See licenses/, fonts/rename_font.py and the original history. The test directory contains upstream unit scenarios and their xsys35c inputs, documented in test/README.md. No local game, private save, SDK cache, new executable or runtime DLL is included in this source change. Any binary release needs its own dependency, corresponding source and font redistribution review.
+
+
+## Cross-platform build record
+
+The local Web package identifies source da80f413e58b99242ae0c1a9f3ad56770f8a7b63. The same producer sources were used for Linux. The Windows package above remains at 50197f8 and has not been rebuilt against these changes. See [platform checks](platforms.md) for dependencies, executed tests and remaining gaps.
+
+| Local artifact | SHA-256 | Scope |
+|---|---|---|
+| shinki-emu-xsystem35-web.zip | b936e5cde067064b2c187c888ee312c752de0e2a6ffb7d47bfd4d0a28bfa0426 | 20 payload files, candidate distribution and Chrome Worker, automatic and saved family selection |
+| xsystem35-linux-x64.zip | d69e7f0f9848975f6fb70b251af924c72a36744293b96ed5b968632d90ae5579 | Nine payload files, complete worker, ABI loader and SDL transport |
+| Android libxsystem35.so | b71b853f91426c70962b3c478ee3abec3f3efda7509eefe9df2fbee9feed0519 | Upstream arm64 SDL_main only |
+
+No game sample was available. No gameplay, MIDI playback, movie playback or save round trip was tested. Local binaries are excluded from this source branch.
