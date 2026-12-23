@@ -1,0 +1,11 @@
+{
+  "plugin_id": "shinki-emu-xsystem35",
+  "family_id": "system35",
+  "display_name": "xsystem35-sdl2",
+  "version": "0.1.0",
+  "target": "wasm32-unknown-emscripten",
+  "abi_layout": "53484b4900040002",
+  "license": "GPL-2.0-or-later",
+  "licenses": ["COPYING","licenses/MTLc3m.txt","licenses/mincho.txt","licenses/microui.txt","licenses/nanojpeg.txt"],
+  "userFiles": ["save/","patton/"]
+}

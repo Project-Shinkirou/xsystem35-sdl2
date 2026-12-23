@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "link.h"
-#include "system.h"
+extern void sys_exit(int code);
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -9,8 +9,15 @@
 #include <unistd.h>
 #endif
 static Link *bus;
+#ifdef SHINKI_WORKER
+void xs35_bind(Link *p) { bus = p; }
+#endif
 void bridge_init(const char *name) {
-#ifdef _WIN32
+#ifdef SHINKI_WORKER
+  (void)name;
+  SDL_SetMainReady();
+  SDL_SetHint(SDL_HINT_EMSCRIPTEN_ASYNCIFY, "0");
+#elif defined(_WIN32)
   HANDLE h = OpenFileMappingA(FILE_MAP_ALL_ACCESS, FALSE, name);
   if (!h)
     exit(70);

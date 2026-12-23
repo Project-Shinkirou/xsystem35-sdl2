@@ -1,0 +1,95 @@
+"""Stage upstream sources and assemble Manager Web inputs, without editing dependencies."""
+from pathlib import Path
+import argparse
+import os
+import shutil
+import subprocess
+
+root = Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser()
+parser.add_argument('kit', type=Path)
+parser.add_argument('work', type=Path)
+parser.add_argument('--manager',type=Path,help='ShinkiEMU checkout matching the Manager release')
+parser.add_argument('--stage-only', action='store_true')
+args = parser.parse_args()
+kit = args.kit.resolve()
+work = args.work.resolve()
+source = work/'source'
+build = work/'build-static'
+package = work/'package'
+browser = kit/'Source/SDK/shinki-emu-browser'
+if not (browser/'portable.js').is_file():
+    raise SystemExit('Missing CoreKit portable Worker SDK')
+if work == root or root in work.parents and work.relative_to(root).parts[0] != '.local':
+    raise SystemExit('Use .local or a separate build directory')
+for filename in subprocess.check_output(['git','ls-files','-z'],cwd=root).decode().split('\0'):
+    if not filename or filename.startswith(('android/', '.github/')):
+        continue
+    dst = source/filename
+    dst.parent.mkdir(parents=True,exist_ok=True)
+    shutil.copyfile(root/filename, dst)
+
+# Keep the original browser compiler, but select the existing native media
+# and modal implementations so there are no DOM or Web Audio imports.
+for folder in ['src','modules']:
+    for path in (source/folder).rglob('*'):
+        if path.suffix not in ('.c','.h'):
+            continue
+        data = path.read_bytes()
+        data = data.replace(b'__EMSCRIPTEN__', b'XS35_DOM_SHELL')
+        if path.name == 'xsystem35.c':
+            data=data.replace(b'int main(int argc, char **argv)', b'int xs35_main(int argc, char **argv)')
+        if path.name in ('system.c','bgm.sdlmixer.c'):
+            data=b'extern void xs35_wait(unsigned);\n'+data.replace(b'SDL_Delay(',b'xs35_wait(')
+        if path.name == 'system.c':
+            data=b'extern void xs35_finish(int);\n'+data.replace(b'exit(code);',b'xs35_finish(code);').replace(b'exit(1);',b'xs35_finish(1);')
+        path.write_bytes(data)
+top = source/'CMakeLists.txt'
+s = top.read_text()
+s = s.replace('project(xsystem35 LANGUAGES C)','project(xsystem35 LANGUAGES C CXX)')
+s = s.replace('set(DEFAULT_FONT_PATH /fonts/)','set(DEFAULT_FONT_PATH /fonts/)\n  set(ENABLE_MIDI_SDLMIXER 1)')
+top.write_text(s)
+src = source/'src/CMakeLists.txt'
+s=src.read_text()
+i=s.index('if (EMSCRIPTEN)\n  target_link_libraries(xsystem35 PRIVATE idbfs.js)')
+j=s.index('elseif (ANDROID)',i)
+s=s[:i].replace('if (EMSCRIPTEN)','if (XS35_DOM_SHELL)')+'if (EMSCRIPTEN)\n  include(../shinki/worker.cmake)\n'+s[j:]
+src.write_text(s)
+# Use the Emscripten filesystem and never install native signal handlers.
+s=top.read_text().replace('set(DEFAULT_FONT_PATH /fonts/)', 'set(HAVE_SIGACTION 0)\n  set(DEFAULT_FONT_PATH /fonts/)')
+top.write_text(s)
+if args.stage_only:
+    raise SystemExit()
+env = os.environ.copy()
+env['EMCC_CORES']=env['BINARYEN_CORES']='2'
+env['EMCC_USE_NINJA']='1'
+env['EMCC_CFLAGS']='-DSDL_VIDEO_DRIVER_DUMMY=1'
+if not env.get('EM_CACHE') or not Path(env['EM_CACHE']).resolve().is_relative_to(work.parent):
+    raise SystemExit('Use an isolated fresh EM_CACHE for the SDL dummy driver')
+def run(cmd):
+    subprocess.run(cmd,env=env,check=True)
+run(['emcmake','cmake','-G','Ninja','-S',str(source),'-B',str(build),
+     '-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY','-DCMAKE_BUILD_TYPE=MinSizeRel','-DXSYSTEM35_SDL_VERSION=2',
+     '-DCOREKIT='+kit.as_posix(),'-DFETCHCONTENT_SOURCE_DIR_LIBWEBP='+str(work.parent/'libwebp-1.5.0')])
+run(['cmake','--build',str(build),'--target','xsystem35','-j2'])
+package.mkdir(exist_ok=True)
+shutil.copyfile(build/'src/xsystem35.wasm',package/'core_bg.wasm')
+(package/'core.js').write_bytes(b'\n'.join(p.read_bytes() for p in
+    [build/'src/xsystem35.js',browser/'bindings.js',browser/'portable.js']))
+(package/'adapter.js').write_bytes(b'\n'.join((root/'shinki'/p).read_bytes() for p in
+    ['web-files.mjs','adapter.js']))
+shutil.copyfile(root/'shinki/web.json',package/'web.json')
+
+if args.manager:
+    import runpy, json, zipfile, hashlib
+    web=runpy.run_path(str(args.manager/'Platforms/Web/web.py'))
+    out=work/'dist'
+    entry=web['package_core'](root,package/'web.json',package,out,'https://localhost')
+    archive=out/'v2'/(entry['plugin_id']+'-web.zip')
+    with zipfile.ZipFile(archive) as z:
+        manifest=z.read('core.json')
+        for item in json.loads(manifest)['files']:
+            if hashlib.sha256(z.read(item['path'])).hexdigest()!=item['sha256']:
+                raise ValueError(item['path'])
+        (out/'core.json').write_bytes(manifest)
+    (out/'candidate.json').write_text(json.dumps(entry,indent=2))

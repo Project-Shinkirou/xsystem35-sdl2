@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Worker file bootstrap for the upstream ES-module factory. No DOM or IDBFS.
 // Mirrors kichikuou/web shell/moduleloader.ts and shell/loader.ts. The Manager
-// owns save persistence and supplies the font bytes, not a network URL.
+// owns save persistence. The adapter supplies the bundled Gothic font.
 export function gameFiles({ entries, readAt, saves, write, remove, gothic }) {
   const clean = path => {
     if (typeof path !== 'string' || path.split('/').some(
@@ -15,9 +15,9 @@ export function gameFiles({ entries, readAt, saves, write, remove, gothic }) {
     FS.mkdirTree(path.slice(0, path.lastIndexOf('/')))
     FS.writeFile(path, bytes)
   }
-  function preRun(m) {
+  function installFiles(m) {
     FS = m.FS
-    m.addRunDependency('gameFiles')
+
     for (const dir of ['/game', '/fonts', '/save', '/patton']) FS.mkdirTree(dir)
     if (!gothic?.length) throw Error('Missing Gothic font')
     install('/fonts/MTLc3m.ttf', gothic)
@@ -42,6 +42,10 @@ export function gameFiles({ entries, readAt, saves, write, remove, gothic }) {
       FS.chmod(target, 0o444)
     }
     FS.chdir('/game')
+  }
+  function preRun(m) {
+    m.addRunDependency('gameFiles')
+    installFiles(m)
     m.arguments.push('-savedir', '/save', '-fm')
     m.removeRunDependency('gameFiles')
   }
@@ -68,5 +72,5 @@ export function gameFiles({ entries, readAt, saves, write, remove, gothic }) {
     scan('patton')
     for (const key of remaining) { remove(key); prior.delete(key) }
   }
-  return { preRun, sync }
+  return { preRun, installFiles, sync }
 }

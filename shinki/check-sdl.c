@@ -1,19 +1,34 @@
-// Windows transport test only. No VM, game files, speakers or visible window.
+// Desktop transport test only. No VM, game files, speakers or visible window.
 #define SDL_MAIN_HANDLED
 #include "link.h"
 #include <SDL_mixer.h>
 #include <assert.h>
 #include <stdio.h>
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
 void sys_exit(int code) { exit(code); }
 int main(void) {
   char name[64];
+#ifdef _WIN32
   snprintf(name, sizeof(name), "xs35-check-%lu", GetCurrentProcessId());
   HANDLE file = CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE,
                                    0, sizeof(Link), name);
   assert(file && GetLastError() != ERROR_ALREADY_EXISTS);
   Link *l = MapViewOfFile(file, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(Link));
   assert(l);
+#else
+  snprintf(name, sizeof(name), "/xs35-%ld", (long)getpid());
+  int fd = shm_open(name, O_RDWR | O_CREAT | O_EXCL, 0600);
+  assert(fd >= 0 && !ftruncate(fd, sizeof(Link)));
+  Link *l = mmap(NULL, sizeof(Link), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+  close(fd);
+  assert(l != MAP_FAILED);
+#endif
   SDL_SetMainReady();
   bridge_init(name);
   assert(SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO) == 0);
@@ -52,6 +67,11 @@ int main(void) {
   SDL_DestroyRenderer(renderer);
   SDL_DestroyWindow(window);
   SDL_Quit();
+#ifdef _WIN32
   UnmapViewOfFile(l);
   CloseHandle(file);
+#else
+  munmap(l, sizeof(Link));
+  shm_unlink(name);
+#endif
 }

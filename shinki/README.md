@@ -1,4 +1,6 @@
-# xsystem35 desktop producer candidate
+# xsystem35 producer candidate
+
+See [platforms.md](platforms.md) for the later Linux, Android and Web component checks and build commands.
 
 Upstream [kichikuou/xsystem35-sdl2](https://github.com/kichikuou/xsystem35-sdl2/tree/4cabebfdfe97a0aaeffc16acb2c3db112465f5a6) 2.20.0, GPL-2.0-or-later per src/xsystem35.c. See COPYING and licenses for bundled fonts, microui and nanojpeg. The adapter uses the same terms. Local candidate only. Check all linked library licenses and source availability before redistribution.
 
@@ -30,9 +32,9 @@ Packaging uses Python pefile to follow PE imports and delay imports, then hashes
 | Text | texthook.c → caption v1 on state calls | UTF-8 page text up to 8192 bytes. No translation replacement. Windows retains upstream system and embedded FreeType choices. |
 | Storage | HostDirectoriesV1 data directory plus per-game subfolder | Slot and skip paths redirected after resource discovery including GR overrides. Local filesystem only. No virtual file provider or sandbox guarantee. |
 | Lifecycle | Worker stop flag, bounded graceful quit, forced fallback, audio thread join | First frame required within 15 seconds. Session open, repeated close cycles and saves require real sample validation. |
-| Linux/macOS | Same C++ adapter with posix_spawn and private shared memory | Source paths only. No native toolchain, executable-mode packaging or runtime validation here. |
-| Android | Upstream Android uses SDL3 | No portable subprocess deployment in the Android app. Needs an in-process SDL3 lifecycle and host surface binding. |
-| Web | [kichikuou/web](https://github.com/kichikuou/web/tree/a8dce53d771e637d793336d6f8babb8fd0e06e98) shell/moduleloader.ts, loader.ts and datafile.ts | web-files.mjs implements gameFiles preRun, readAt, Gothic loading, save and patton sync for Worker storage. Syntax checked only. No emcc on PATH. Upstream DOM, AudioContext, MIDI, CD and modal JS imports and blocking main require Worker bindings. The Web v3 loader requires real WASM query, allocator, memory and adapter.open. No Web package claimed. |
+| Linux/macOS | Same C++ adapter with posix_spawn and private shared memory | Linux ABI and POSIX transport passed. No complete executable-mode package or macOS verification. |
+| Android | Upstream Android uses SDL3 | NDK arm64 component compilation passed. Needs an in-process SDL3 lifecycle and host surface binding. |
+| Web | [kichikuou/web](https://github.com/kichikuou/web/tree/a8dce53d771e637d793336d6f8babb8fd0e06e98) shell/moduleloader.ts, loader.ts and datafile.ts | web-files.mjs implements gameFiles preRun, readAt, Gothic loading, save and patton sync for Worker storage. Worker C++ bindings, scheduler and SDL_mixer objects linked relocatably with the CoreKit browser SDK. Full WASM and Worker runtime pending. |
 
 ## Manager coordination
 

@@ -10,7 +10,10 @@
 #include <shinki_emu.h>
 #include <string_view>
 #include <thread>
-#ifdef _WIN32
+#ifdef SHINKI_WORKER
+#include <emscripten.h>
+#define EXPORT EMSCRIPTEN_KEEPALIVE
+#elif defined(_WIN32)
 #include <windows.h>
 #define EXPORT __declspec(dllexport)
 #else
@@ -135,6 +138,7 @@ static S probe(B path, ShinkiEmuProbeResult *out, E *e) try {
 } catch (...) {
   return error(e, "SYSTEM35_DIRECTORY");
 }
+#ifndef SHINKI_WORKER
 static fs::path module_dir() {
 #ifdef _WIN32
   HMODULE m;
@@ -152,6 +156,7 @@ static fs::path module_dir() {
   return fs::canonical(i.dli_fname).parent_path();
 #endif
 }
+#endif
 struct Session {
   Link *l = nullptr;
   std::string name;
@@ -174,6 +179,15 @@ struct Session {
     captions.publish(captions.context, epoch, 1, serial, bytes(V(line, size)),
                      {});
   }
+#ifdef SHINKI_WORKER
+  int exitcode = -1;
+  bool running() const { return exitcode < 0; }
+  void cancel() {
+    if (l)
+      WRITE(l->stop, 1);
+  }
+  ~Session();
+#else
   std::thread pump;
 #ifdef _WIN32
   HANDLE map = nullptr, child = nullptr;
@@ -311,6 +325,7 @@ struct Session {
         }
       });
   }
+#endif
 };
 static ShinkiEmuSurfaceInfo surface(uint32_t w, uint32_t h) {
   return {ShinkiEmuSURFACE_CPU,
@@ -322,6 +337,9 @@ static ShinkiEmuSurfaceInfo surface(uint32_t w, uint32_t h) {
           {w, h},
           4ull * w};
 }
+#ifdef SHINKI_WORKER
+#include "worker.inc"
+#else
 static S start(const ShinkiEmuOpenRequest *r, ShinkiEmuOpenResult *out,
                E *e) try {
   if (!out)
@@ -415,6 +433,7 @@ static S start(const ShinkiEmuOpenRequest *r, ShinkiEmuOpenResult *out,
 } catch (...) {
   return error(e, "SYSTEM35_START");
 }
+#endif
 static S input(void *p, const ShinkiEmuInputEvent *ev, size_t count, E *) {
   if (!p || (!ev && count))
     return 2;
@@ -474,6 +493,10 @@ static S frame(void *p, ShinkiEmuFrameIdentity last, ShinkiEmuFrameSurface *out,
   auto w = l->width, h = l->height, g = l->generation;
   out->identity = {s->epoch, 1, g};
   out->info = surface(w, h);
+  if (!g) {
+    WRITE(l->lock, 0);
+    return 0;
+  }
   if (!w || !h || uint64_t(w) * h > MAX_PIXELS) {
     WRITE(l->lock, 0);
     return error(e, "SYSTEM35_FRAME");
@@ -509,7 +532,13 @@ static S extension(B b, uint32_t v, const void **out) {
   if (!key(k, v))
     return 2;
   const void *t = nullptr;
-  if (k == "shinki.emu.cpu_frame")
+#ifdef SHINKI_WORKER
+  static const ShinkiEmuCooperativePumpV1 pump = {{sizeof(pump), 1}, advance};
+  if (k == "shinki.emu.cooperative_pump")
+    t = &pump;
+  else
+#endif
+      if (k == "shinki.emu.cpu_frame")
     t = &video;
   else if (k == "shinki.emu.probe")
     t = &test;
