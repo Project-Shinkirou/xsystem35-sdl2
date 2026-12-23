@@ -4,7 +4,7 @@ See [platforms.md](platforms.md) for the later Linux, Android and Web component 
 
 Upstream [kichikuou/xsystem35-sdl2](https://github.com/kichikuou/xsystem35-sdl2/tree/4cabebfdfe97a0aaeffc16acb2c3db112465f5a6) 2.20.0, GPL-2.0-or-later per src/xsystem35.c. See COPYING and licenses for bundled fonts, microui and nanojpeg. The adapter uses the same terms. Local candidate only. Check all linked library licenses and source availability before redistribution.
 
-The Manager 0.7.0 tag 7adbee3900d7bdc53e78d1cd34730be0cc73b5e2 pins ShinkiEMU-CoreKit e1de471b7ae6c54a6c1e7fe1b9f1f27cec92d922. Use Source/FamilyApi/shinki-emu-abi/include from that revision. CMake builds the upstream executable as usual by default. Set SHINKI_CORE to build the desktop worker and a separate C ABI v4 module. The engine uses singleton state, changes its working directory and calls exit. A session owns a worker process so the Manager never inherits those operations. This boundary does not sandbox untrusted games.
+The Manager 0.7.0 tag 7adbee3900d7bdc53e78d1cd34730be0cc73b5e2 pins ShinkiEMU-CoreKit e1de471b7ae6c54a6c1e7fe1b9f1f27cec92d922. For this adapter use Source/FamilyApi/shinki-emu-abi/include from CoreKit 35f7db403eb294afccc65f199e60c99a5656f984 for both shinki_emu.h and shinki_cpu_bytes.hpp. CMake builds the upstream executable as usual by default. Set SHINKI_CORE to build the desktop worker and a separate C ABI v4 module. The engine uses singleton state, changes its working directory and calls exit. A session owns a worker process so the Manager never inherits those operations. This boundary does not sandbox untrusted games.
 
 ## Local build
 

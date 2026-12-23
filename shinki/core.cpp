@@ -8,6 +8,7 @@
 #include <memory>
 #include <random>
 #include <shinki_emu.h>
+#include <shinki_cpu_bytes.hpp>
 #include <string_view>
 #include <thread>
 #ifdef SHINKI_WORKER
@@ -511,14 +512,10 @@ static S frame(void *p, ShinkiEmuFrameIdentity last, ShinkiEmuFrameSurface *out,
     WRITE(l->lock, 0);
     return 0;
   }
-  size_t n = 4 * w * h;
-  auto *copy = (uint8_t *)malloc(n);
-  if (copy)
-    memcpy(copy, l->pixels, n);
+  out->cpu = shinki::copy_rows(l->pixels, sizeof l->pixels, 4 * w, h);
   WRITE(l->lock, 0);
-  if (!copy)
+  if (!out->cpu.owner)
     return error(e, "SYSTEM35_MEMORY");
-  out->cpu = {{copy, n}, copy, [](void *q) { free(q); }};
   out->state = 1;
   out->timestamp_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
                           std::chrono::steady_clock::now().time_since_epoch())
