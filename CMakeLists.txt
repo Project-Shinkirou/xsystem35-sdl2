@@ -3,6 +3,10 @@ cmake_minimum_required(VERSION 3.13...4.0)
 project(xsystem35 LANGUAGES C)
 set(CMAKE_C_STANDARD 99)
 enable_testing()
+option(SHINKI_CORE "Build the ShinkiEMU desktop producer" OFF)
+if(SHINKI_CORE)
+  enable_language(CXX)
+endif()
 set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
 
 set(XSYSTEM35_VERSION "2.20.0")
@@ -20,6 +24,10 @@ endmacro()
 
 # Generates a static library from pkg_check_modules() result
 function(add_static_library name pkg)
+  if(SHINKI_CORE)
+    add_library(${name} ALIAS PkgConfig::${pkg})
+    return()
+  endif()
   add_library(${name} INTERFACE)
   set_target_properties(${name}
       PROPERTIES
@@ -151,7 +159,9 @@ else()  # non-emscripten, non-android
     add_static_library(sdl SDL)
     add_static_library(freetype2 FREETYPE)
     # harfbuzz and graphite2, which the static freetype depends on, are C++ libraries.
-    target_link_libraries(freetype2 INTERFACE -lstdc++)
+    if(NOT SHINKI_CORE)
+      target_link_libraries(freetype2 INTERFACE -lstdc++)
+    endif()
     if (NOT TARGET sdl_mixer)
       if (XSYSTEM35_SDL_VERSION EQUAL 2)
         # The static libSDL2 from sdl2-compat already contains SDL3, so linking
@@ -302,4 +312,8 @@ target_link_libraries(xsystem35 PRIVATE modules)
 
 if (NOT ANDROID AND NOT EMSCRIPTEN)
   add_subdirectory(test)
+endif()
+
+if(SHINKI_CORE)
+  add_subdirectory(shinki)
 endif()

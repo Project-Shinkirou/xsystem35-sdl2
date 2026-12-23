@@ -17,6 +17,9 @@
  *
 */
 
+#ifdef SHINKI_CORE
+#include "../shinki/link.h"
+#endif
 #include "config.h"
 
 #include <limits.h>
@@ -579,6 +582,9 @@ void event_handle_event(SDL_Event *e) {
 static void get_event(void) {
 	enum scheduler_event scheduler_event = SCHEDULER_EVENT_INPUT_CHECK_MISS;
 
+#ifdef SHINKI_CORE
+    bridge_poll();
+#endif
 	fire_deferred_touch_event();
 
 	SDL_Event e;

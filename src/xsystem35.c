@@ -21,6 +21,9 @@
 */
 /* $Id: xsystem35.c,v 1.77 2003/11/16 15:29:52 chikama Exp $ */
 
+#ifdef SHINKI_CORE
+#include "../shinki/link.h"
+#endif
 #include "config.h"
 
 #include <stdio.h>
@@ -469,6 +472,13 @@ int main(int argc, char **argv) {
 		chdir(argv[2]);
 #endif
 	
+#ifdef SHINKI_CORE
+    if (argc < 3) return 64;
+    bridge_init(argv[1]);
+    if (chdir(argv[2])) return 65;
+    argv += 2;
+    argc -= 2;
+#endif
 	load_profile();
 	check_profile();
 	sys35_ParseOption(&argc, argv);
@@ -481,6 +491,27 @@ int main(int argc, char **argv) {
 		sys35_usage(true);
 #endif
 	}
+#ifdef SHINKI_CORE
+    // Also confine explicit .gr slots and legacy ADISK.ALD fallback saves.
+    if (!savedir || !*savedir) return 66;
+    nact->files.save_path = strdup(savedir);
+    for (int i = 0; i < SAVE_MAXNUMBER; ++i) {
+        size_t len = strlen(savedir) + 24;
+        char *path = malloc(len);
+        if (!path) return 67;
+        snprintf(path, len, "%s/slot-%d.asd", savedir, i);
+        free((void *)nact->files.save_fname[i]);
+        nact->files.save_fname[i] = path;
+    }
+    if (nact->files.msgskip) {
+        size_t len = strlen(savedir) + 24;
+        char *path = malloc(len);
+        if (!path) return 67;
+        snprintf(path, len, "%s/game.msgskip", savedir);
+        free((void *)nact->files.msgskip);
+        nact->files.msgskip = path;
+    }
+#endif
 	registerGameFiles();
 	
 #ifdef HAVE_SIGACTION

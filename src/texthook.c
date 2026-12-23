@@ -20,6 +20,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "sdl_compat.h"
+#ifdef SHINKI_CORE
+#include "../shinki/link.h"
+#endif
 #include "scenario.h"
 #include "texthook.h"
 #include "nact.h"
@@ -163,6 +166,13 @@ void texthook_message(const char *m) {
 		set_suppression_state();
 	if (suppression_state == SUPPRESSING)
 		return;
+#ifdef SHINKI_CORE
+    char *caption = toUTF8(m);
+    if (caption) {
+        bridge_caption(caption);
+        free(caption);
+    }
+#endif
 
 #ifdef __EMSCRIPTEN__
 	char *utf = toUTF8(m);
@@ -183,6 +193,9 @@ void texthook_message(const char *m) {
 }
 
 void texthook_newline(void) {
+#ifdef SHINKI_CORE
+    bridge_caption("\n");
+#endif
 #ifdef __EMSCRIPTEN__
 	EM_ASM(xsystem35.texthook.newline());
 #else
@@ -201,6 +214,9 @@ void texthook_newline(void) {
 }
 
 void texthook_nextpage(void) {
+#ifdef SHINKI_CORE
+    bridge_caption(NULL);
+#endif
 #ifdef __EMSCRIPTEN__
 	EM_ASM(xsystem35.texthook.nextpage());
 #else

@@ -17,6 +17,9 @@
  *
  */
 
+#ifdef SHINKI_CORE
+#include "../shinki/link.h"
+#endif
 #include <stdlib.h>
 #include <string.h>
 #include "sdl_compat.h"
@@ -53,8 +56,14 @@ static int to_mix_volume(float gain) {
 
 bool mixer_init(int num_channels, int buffer_size) {
 	Mix_Init(MIX_INIT_MP3 | MIX_INIT_OGG);
+#ifdef SHINKI_CORE
+    if (Mix_OpenAudioDevice(48000, AUDIO_S16SYS, 2, buffer_size, NULL, 0) < 0)
+        return false;
+    Mix_SetPostMix(bridge_pcm, NULL);
+#else
 	if (Mix_OpenAudioDevice(SAMPLE_RATE, AUDIO_S16LSB, 2, buffer_size, NULL, SDL_AUDIO_ALLOW_FREQUENCY_CHANGE) < 0)
 		return false;
+#endif
 	Mix_QuerySpec(&output_rate, NULL, NULL);
 	Mix_AllocateChannels(num_channels);
 	return true;

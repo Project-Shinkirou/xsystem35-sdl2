@@ -20,6 +20,9 @@
 */
 /* $Id: gfx_draw.c,v 1.13 2003/01/25 01:34:50 chikama Exp $ */
 
+#ifdef SHINKI_CORE
+#include "../shinki/link.h"
+#endif
 #include "config.h"
 
 #include <assert.h>
@@ -74,6 +77,9 @@ void gfx_updateScreen(void) {
 	else
 		sdl_RenderTexture(gfx_renderer, gfx_texture, NULL, NULL);
 	modal_render_overlay();
+#ifdef SHINKI_CORE
+    bridge_frame(gfx_renderer);
+#endif
 	SDL_RenderPresent(gfx_renderer);
 	gfx_dirty = false;
 }
