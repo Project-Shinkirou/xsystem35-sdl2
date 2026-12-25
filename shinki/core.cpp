@@ -295,6 +295,10 @@ struct Session {
       throw 1;
     l = (Link *)ptr;
     auto dir = module_dir();
+    // CoreKit stores the verified worker and fonts in Resources.
+    // Historical 0.1.0 bundles placed both beside the shared library.
+    if (fs::is_regular_file(dir / "Resources/xsystem35"))
+      dir /= "Resources";
     auto exe = (dir / "xsystem35").string();
     auto gothic = (dir / "fonts/MTLc3m.ttf").string();
     auto mincho = (dir / "fonts/mincho.ttf").string();

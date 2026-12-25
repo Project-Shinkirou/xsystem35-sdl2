@@ -4,9 +4,33 @@ See [platforms.md](platforms.md) for the later Linux, Android and Web component 
 
 Upstream [kichikuou/xsystem35-sdl2](https://github.com/kichikuou/xsystem35-sdl2/tree/4cabebfdfe97a0aaeffc16acb2c3db112465f5a6) 2.20.0, GPL-2.0-or-later per src/xsystem35.c. See COPYING and licenses for bundled fonts, microui and nanojpeg. The adapter uses the same terms. Local candidate only. Check all linked library licenses and source availability before redistribution.
 
-The Manager 0.7.0 tag 7adbee3900d7bdc53e78d1cd34730be0cc73b5e2 pins ShinkiEMU-CoreKit e1de471b7ae6c54a6c1e7fe1b9f1f27cec92d922. For this adapter use Source/FamilyApi/shinki-emu-abi/include from CoreKit 35f7db403eb294afccc65f199e60c99a5656f984 for both shinki_emu.h and shinki_cpu_bytes.hpp. CMake builds the upstream executable as usual by default. Set SHINKI_CORE to build the desktop worker and a separate C ABI v4 module. The engine uses singleton state, changes its working directory and calls exit. A session owns a worker process so the Manager never inherits those operations. This boundary does not sandbox untrusted games.
+The historical Manager 0.7.0 tag 7adbee3900d7bdc53e78d1cd34730be0cc73b5e2 pins ShinkiEMU-CoreKit e1de471b7ae6c54a6c1e7fe1b9f1f27cec92d922. The previous local build used Source/FamilyApi/shinki-emu-abi/include from CoreKit 35f7db403eb294afccc65f199e60c99a5656f984 for both shinki_emu.h and shinki_cpu_bytes.hpp. CMake builds the upstream executable as usual by default. Set SHINKI_CORE to build the desktop worker and a separate C ABI v4 module. The engine uses singleton state, changes its working directory and calls exit. A session owns a worker process so the Manager never inherits those operations. This boundary does not sandbox untrusted games.
 
-## Local build
+## CoreKit candidate check
+
+Pull requests to shinki and manual checks use the pinned CoreKit
+core-ci.yml in candidate-only mode. The Linux x86-64 job checks the
+native ABI v4 descriptor and the dependency and license closure. It
+does not stage a release, upload binaries, create tags or update a catalog.
+Cargo version 0.0.0 identifies the unpublished build helper. The adapter
+still reports its own 0.1.0 version.
+
+On Ubuntu 24.04 install CMake, Ninja, GCC, Rust, Python 3, pax-utils,
+python3-pyelftools, libsdl2-dev, libsdl2-mixer-dev, libportmidi-dev,
+libwebp-dev, libfreetype-dev, zlib1g-dev and gettext.
+Point SHINKI_COREKIT at the CoreKit checkout pinned in
+.github/workflows/core-ci.yml. From the repository root run
+
+```sh
+python3 .shinki/core-ci.py --target x86_64-unknown-linux-gnu --mode standalone --out .local/core-input
+```
+
+This generates cargo.jsonl plus the build and native-input reports.
+The reusable workflow runs CoreKit closure verification after this step.
+The previous packaging commands below document historical local checks.
+Do not use them for publishing.
+
+## Historical local build
 
 Windows uses UCRT64 GCC, CMake, Ninja, pkgconf, SDL2 >= 2.18, SDL2_mixer, FreeType, zlib, WebP and PortMidi. Use matching UCRT64 libraries and pkg-config metadata, including the sdl2 alias from sdl2-compat. The Windows DLL targets the C ABI of the x64 Manager process. Its C++ runtime is statically linked. Run from the checkout in an environment where pkg-config can find those dependencies.
 
@@ -38,4 +62,10 @@ Packaging uses Python pefile to follow PE imports and delay imports, then hashes
 
 ## Manager coordination
 
-Register system35 as AliceSoft System 3.5–3.9, with the read-only structural detector above, separate from system4. Review producer shinki-emu-xsystem35, runtime-cores, catalog and portal entries centrally. No existing family matches. Manager 0.7.0 core_package_v2.rs rejects a package with no recognized implementations. The headless manager scans the game directory before loading a library. The standalone ABI loader is separate evidence. The source-only adaptation branch leaves release orchestration to the Manager maintainers.
+Manager 0.8.1 includes system35 recognition. The existing 0.1.0 release
+predates this CI. The Linux build reports the independent worker and
+both fonts as Resources. The adapter also accepts the historical layout.
+A new release still requires reviewed attribution, permission to redistribute
+the worker and its dependencies, verification that extraction preserves
+executable mode, and actual title testing. No Android or Web build is
+implied by the Linux candidate check.

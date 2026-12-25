@@ -1,0 +1,26 @@
+name: CoreKit Linux candidate
+on:
+  pull_request:
+    branches: [shinki]
+    paths-ignore: ['**/*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: corekit-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  candidate:
+    uses: Project-Shinkirou/ShinkiEMU-CoreKit/.github/workflows/core-ci.yml@75a344142dff795d7978b09b820eb8bed7922f78
+    with:
+      corekit-rev: 75a344142dff795d7978b09b820eb8bed7922f78
+      candidate-only: true
+      platform-setup: true
+      runner: ubuntu-24.04
+      target: x86_64-unknown-linux-gnu
+      mode: standalone
+      plugin-id: shinki-emu-xsystem35
+      producer: xsystem35-sdl2-producer

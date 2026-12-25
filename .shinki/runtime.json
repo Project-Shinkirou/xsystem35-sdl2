@@ -1,0 +1,10 @@
+{
+  "display_name": "xsystem35-sdl2",
+  "android_context": "optional",
+  "implementations": [
+    {
+      "plugin_id": "shinki-emu-xsystem35",
+      "family_id": "system35"
+    }
+  ]
+}

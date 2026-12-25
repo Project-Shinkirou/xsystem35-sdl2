@@ -1,0 +1,13 @@
+[package]
+name = "xsystem35-sdl2-producer"
+version = "0.0.0"
+edition = "2021"
+publish = false
+# Applies to the build helper only. Upstream notices remain authoritative.
+license = "GPL-2.0-or-later"
+
+[lib]
+path = "lib.rs"
+
+[build-dependencies]
+serde_json = "1"
