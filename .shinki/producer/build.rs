@@ -15,9 +15,11 @@ fn main() {
     let arch = target.split('-').next().unwrap();
     assert!(matches!(arch, "aarch64" | "x86_64"));
     assert!(android || mac || target == "x86_64-unknown-linux-gnu");
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
+    // Keep Cargo's absolute spelling. A Windows verbatim path prevents NDK
+    // Clang from resolving modules/../src when CMake assembles include flags.
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
         .unwrap();
     let kit = PathBuf::from(env::var_os("SHINKI_COREKIT").expect("use .shinki/core-ci.py"));
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
