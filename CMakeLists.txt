@@ -120,7 +120,7 @@ if (EMSCRIPTEN)
   fetch_webp()
   set(HAVE_WEBP 1)
 
-elseif (SHINKI_CORE AND (ANDROID OR APPLE OR MINGW))
+elseif (SHINKI_CORE)
   include(shinki/static-deps.cmake)
 elseif (ANDROID)
   if (NOT XSYSTEM35_SDL_VERSION STREQUAL "3")
@@ -235,7 +235,7 @@ endif()
 # To add a language, create po/<lang>.po and list <lang> here.
 set(NLS_LANGUAGES ja)
 
-if (NOT EMSCRIPTEN AND NOT ANDROID AND NOT WIN32 AND NOT (SHINKI_CORE AND APPLE))
+if (NOT EMSCRIPTEN AND NOT ANDROID AND NOT WIN32 AND NOT SHINKI_CORE)
   include(FindIntl)
   include(FindGettext)
   if (Intl_FOUND AND GETTEXT_FOUND)

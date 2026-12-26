@@ -87,11 +87,6 @@ def main():
         raise RuntimeError("Windows requires native x64 MinGW-w64 in PATH")
     linux = args.target.endswith("-linux-gnu")
     mac = args.target.endswith("-apple-darwin")
-    if linux and os.environ.get("GITHUB_ACTIONS") == "true" and Path("/etc/debian_version").exists():
-        subprocess.run(["sudo", "apt-get", "install", "-y", "--no-install-recommends",
-                        "pax-utils", "python3-pyelftools", "libsdl2-dev",
-                        "libsdl2-mixer-dev", "libportmidi-dev", "libwebp-dev",
-                        "libfreetype-dev", "zlib1g-dev", "gettext"], check=True)
     kit = Path(os.environ.get("SHINKI_COREKIT", ROOT.parent / "corekit")).resolve()
     args.out.mkdir(parents=True, exist_ok=True)
     log = args.out / "cargo.jsonl"
@@ -110,32 +105,33 @@ def main():
     if manifest["target"] != args.target or manifest["plugin_id"] != "shinki-emu-xsystem35":
         raise RuntimeError("unexpected producer identity")
     library = Path(manifest["native_library"])
-    if not linux:
-        if windows:
-            worker, = (Path(row["source"]) for row in manifest["resources"]
-                       if row["dest"] == "Resources/xsystem35.exe")
-            inspect_windows(library, True)
-            inspect_windows(worker, False)
-        elif mac:
-            inspect_mac(library, args.target, True)
-            worker, = (Path(row["source"]) for row in manifest["resources"]
-                       if row["dest"] == "Resources/xsystem35")
-            if not os.access(worker, os.X_OK):
-                raise RuntimeError("xsystem35 worker lost its executable bit")
-            inspect_mac(worker, args.target, False)
+    if windows:
+        worker, = (Path(row["source"]) for row in manifest["resources"]
+                   if row["dest"] == "Resources/xsystem35.exe")
+        inspect_windows(library, True)
+        inspect_windows(worker, False)
+    elif mac or linux:
+        worker, = (Path(row["source"]) for row in manifest["resources"]
+                   if row["dest"] == "Resources/xsystem35")
+        if not os.access(worker, os.X_OK):
+            raise RuntimeError("xsystem35 worker lost its executable bit")
+        if linux:
+            inspect_linux(library, True)
+            inspect_linux(worker, False)
         else:
-            inspect_android(library, args.target)
-        # Only platform imports remain. Static library notices are in core-build.json.
-        inputs = dict(runtime=[], licenses=[], package_files=[], ndk_openmp=False)
-        report.with_name("native-inputs.json").write_text(json.dumps(inputs), encoding="utf-8")
-        if not windows and (not mac or platform.machine() != (
-                "arm64" if args.target.startswith("aarch64") else "x86_64")):
-            print(f"Static checks passed. Cross-target load skipped for {args.target}.")
-            return
+            inspect_mac(library, args.target, True)
+            inspect_mac(worker, args.target, False)
+    else:
+        inspect_android(library, args.target)
+    # Both the core and its optional worker must use system imports only.
+    inputs = dict(runtime=[], licenses=[], package_files=[], ndk_openmp=False)
+    report.with_name("native-inputs.json").write_text(json.dumps(inputs), encoding="utf-8")
+    if not windows and not linux and (not mac or platform.machine() != (
+            "arm64" if args.target.startswith("aarch64") else "x86_64")):
+        print(f"Static checks passed. Cross-target load skipped for {args.target}.")
+        return
     if os.environ.get("SHINKI_VERIFY_DYNAMIC_LOAD") != "false":
         describe_native(kit, args.out, library)
-    if linux:
-        linux_inputs(report, manifest, library)
 
 
 def describe_native(kit, out, library):
@@ -152,41 +148,18 @@ def describe_native(kit, out, library):
                     runtime["display_name"], "2.20.0-shinki-1"], check=True)
 
 
-def linux_inputs(report, manifest, library):
-    # Only offer ELF dependencies to CoreKit. Its resolver decides the final closure.
-    deps = set()
-    worker, = [Path(row["source"]) for row in manifest["resources"]
-               if row["dest"] == "Resources/xsystem35"]
-    if not os.access(worker, os.X_OK):
-        raise RuntimeError("xsystem35 worker lost its executable bit")
-    for image in [library, worker]:
-        paths = subprocess.check_output(["/usr/bin/python3", "/usr/bin/lddtree", "-l", image],
-                                        text=True).splitlines()
-        for entry in paths[1:]:
-            path = Path(entry)
-            if not path.is_absolute() or not path.is_file():
-                raise RuntimeError(f"unresolved import {entry} in {image}")
-            deps.add(path.resolve())
-    notices = {}
-    if Path("/etc/debian_version").is_file():
-        for path in sorted(deps):
-            # A merged /usr may retain older /lib paths in the package database.
-            names = [str(path)]
-            if str(path).startswith("/usr/lib"):
-                names.append(str(path)[4:])
-            for name in names:
-                owner = subprocess.run(["dpkg-query", "-S", name], capture_output=True, text=True)
-                if owner.returncode == 0:
-                    package = owner.stdout.split(":", 1)[0]
-                    break
-            else:
-                raise RuntimeError(f"no package owner for {path}")
-            notice = Path("/usr/share/doc") / package / "copyright"
-            notices[package] = dict(source=str(notice.resolve(strict=True)),
-                                    dest=f"licenses/debian/{package}/copyright")
-    inputs = dict(runtime=sorted(map(str, deps)), licenses=list(notices.values()),
-                  package_files=[], ndk_openmp=False)
-    report.with_name("native-inputs.json").write_text(json.dumps(inputs), encoding="utf-8")
+def inspect_linux(image, core):
+    info = subprocess.check_output(["readelf", "-h", "-d", "--dyn-syms", "--wide", image],
+                                   env=dict(os.environ, LC_ALL="C"), text=True)
+    if not re.search(r"Machine:\s+Advanced Micro Devices X86-64", info):
+        raise RuntimeError(f"expected ELF x86_64: {image}")
+    if core and not re.search(r"FUNC\s+GLOBAL\s+DEFAULT\s+\d+\s+shinki_emu_query$", info, re.M):
+        raise RuntimeError("missing Linux ABI export")
+    deps = set(re.findall(r"Shared library: \[(.*?)\]", info))
+    private = deps - {"libc.so.6", "libm.so.6", "libdl.so.2", "libpthread.so.0", "librt.so.1",
+                      "libgcc_s.so.1", "libstdc++.so.6", "libz.so.1", "ld-linux-x86-64.so.2"}
+    if private:
+        raise RuntimeError(f"unexpected private Linux imports in {image}: {private}")
 
 
 if __name__ == "__main__":

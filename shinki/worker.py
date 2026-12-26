@@ -64,7 +64,8 @@ top.write_text(s)
 if args.stage_only:
     raise SystemExit()
 env = os.environ.copy()
-env['EMCC_CORES']=env['BINARYEN_CORES']='2'
+jobs=env.get('CMAKE_BUILD_PARALLEL_LEVEL', '2')
+env['EMCC_CORES']=env['BINARYEN_CORES']=jobs
 env['EMCC_USE_NINJA']='1'
 if not env.get('EM_CACHE') or not Path(env['EM_CACHE']).resolve().is_relative_to(work.parent):
     raise SystemExit('Use an isolated fresh EM_CACHE for the SDL dummy driver')
@@ -79,7 +80,7 @@ if not preseed:
 run(['emcmake','cmake','-G','Ninja','-S',str(source),'-B',str(build),
      '-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY','-DCMAKE_BUILD_TYPE=MinSizeRel','-DXSYSTEM35_SDL_VERSION=2',
      '-DCOREKIT='+kit.as_posix(), *preseed])
-run(['cmake','--build',str(build),'--target','xsystem35','-j2'])
+run(['cmake','--build',str(build),'--target','xsystem35','--parallel',jobs])
 package.mkdir(exist_ok=True)
 shutil.copyfile(build/'src/xsystem35.wasm',package/'core_bg.wasm')
 (package/'core.js').write_bytes(b'\n'.join(p.read_bytes() for p in

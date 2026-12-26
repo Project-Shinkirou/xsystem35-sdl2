@@ -128,9 +128,7 @@ fn main() {
         asset(root.join("COPYING"), "licenses/COPYING"),
         asset(root.join("licenses"), "licenses/upstream"),
     ];
-    if mac || android || windows {
-        licenses.push(asset(build.join("notices"), "licenses/dependencies"));
-    }
+    licenses.push(asset(build.join("notices"), "licenses/dependencies"));
     let report = json!({
         "plugin_id":"shinki-emu-xsystem35", "target":target,"artifact_kind":"native-shared","native_library":library,
         "resources": resources, "licenses": licenses

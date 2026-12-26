@@ -14,9 +14,9 @@ source-derived identity. Pull requests use Linux x86-64. Manual verification
 stages the full set through the pinned CoreKit workflow without publishing.
 Cargo version 0.0.0 identifies the unpublished build helper.
 
-On Ubuntu 24.04 install CMake, Ninja, GCC, Rust, Python 3, pax-utils,
-python3-pyelftools, libsdl2-dev, libsdl2-mixer-dev, libportmidi-dev,
-libwebp-dev, libfreetype-dev, zlib1g-dev and gettext.
+On Linux install CMake, Ninja, GCC and G++, binutils, Rust, Python 3,
+pkg-config and the zlib development package. CMake builds the pinned SDL2,
+SDL2_mixer, FreeType and WebP sources, with no system SDL or PortMidi dependency.
 Point SHINKI_COREKIT at the CoreKit checkout pinned in
 .github/workflows/core-ci.yml. From the repository root run
 
