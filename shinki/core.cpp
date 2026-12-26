@@ -27,6 +27,7 @@ static std::atomic_flag entered = ATOMIC_FLAG_INIT;
 #else
 #include <dlfcn.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <spawn.h>
 #include <sys/mman.h>
 #include <sys/wait.h>

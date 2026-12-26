@@ -84,9 +84,10 @@ fn main() {
             "-DCOREKIT_INCLUDE={}/Source/FamilyApi/shinki-emu-abi/include",
             kit.display()
         )));
+    let jobs = env::var("CMAKE_BUILD_PARALLEL_LEVEL").unwrap_or("1".into());
     run(Command::new("cmake").arg("--build").arg(&build).args([
         "--parallel",
-        "1",
+        &jobs,
         "--target",
         "shinki_emu_xsystem35",
         "xsystem35",
