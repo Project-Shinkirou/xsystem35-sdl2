@@ -26,6 +26,9 @@ int main(int argc, char **argv) {
          a->header.version == 4 && a->header.size >= sizeof(*a));
   ShinkiEmuDescriptor d = {0};
   assert(!a->describe(&d, NULL) && !d.behavior(B("shinki.emu.cpu_surface"), 1));
+  assert(!d.behavior(B("shinki.emu.caption_output"), 1));
+  assert(d.behavior(B("shinki.emu.caption_output"), 2) == ShinkiEmuINCOMPATIBLE);
+  assert(d.behavior(B("shinki.emu.text_hook"), 1) == ShinkiEmuUNSUPPORTED);
   const void *t = NULL;
   assert(!a->extension(B("shinki.emu.cpu_frame"), 1, &t) && t);
   assert(a->extension(B("shinki.emu.cpu_frame"), 2, &t) == 11 && !t);

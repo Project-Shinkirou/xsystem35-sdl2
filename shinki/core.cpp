@@ -56,7 +56,9 @@ static bool key(V k, uint32_t v) {
 static S behavior(B b, uint32_t v) {
   if (!key(view(b), v))
     return 2;
-  return view(b) == "shinki.emu.cpu_surface" ? (v == 1 ? 0 : 11) : 1;
+  if (view(b) == "shinki.emu.caption_output")
+    return v == 1 ? ShinkiEmuOK : ShinkiEmuINCOMPATIBLE;
+  return shinki_cpu_behavior(b, v);
 }
 static S describe(ShinkiEmuDescriptor *d, E *) {
   if (!d)
