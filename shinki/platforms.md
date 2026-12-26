@@ -1,5 +1,32 @@
 # Additional platform checkpoint
 
+## CoreKit native candidate inventory
+
+The reviewed producer base is 9454f8b21a22aaf867f5698e6ab1ade01b2c7652.
+The latest included upstream release is v2.20.0. Its ancestor check against
+4cabebfdfe97a0aaeffc16acb2c3db112465f5a6 passed. v2.21.0 is not an ancestor.
+Use .shinki/targets.json for the read-only native candidates. Existing
+Windows and Web 0.1.0 packages remain separate. No new tag is allocated.
+
+The macOS dylib and native worker target one explicit architecture per job.
+The worker uses the same shared-memory and input, save, caption, CPU frame
+and 48 kHz PCM paths as Linux. The producer checks both Mach-O slices and
+rejects Homebrew dependencies in the worker. Cross builds skip dlopen.
+
+The Android core uses one engine thread per loaded image, with static SDL2
+dummy audio and video drivers, SDL2_mixer and the native VM. No Activity,
+Java MIDI or system audio output is required. Fonts are read from Resources,
+the Manager data directory owns save slots, and relative reads use the
+game directory without changing process cwd. The wrapped engine exit returns
+to its C worker. Concurrent opens and reopening the same loaded image are
+unsupported because the VM retains process-global state. Reopening after
+library unload and cancellation during startup require device validation.
+MIDI needs an external TiMidity configuration. The ports expose the existing
+composited frame only. No scene, asset, internal scaling or text replacement
+service was added. iOS and OpenHarmony need separate lifecycle validation.
+
+The following older checkpoints describe the original implementation.
+
 Use the Windows archive from implementation 50197f8 unchanged. The work here extends the sources for other targets. No real game sample was available. No sample or synthetic game was opened.
 
 ## Web Worker

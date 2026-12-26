@@ -111,7 +111,7 @@ static void window_init(const char *render_driver) {
 #endif
 
 	Uint32 flags = SDL_WINDOW_RESIZABLE;
-#ifdef __ANDROID__
+#if defined(__ANDROID__) && !defined(SHINKI_EMBEDDED)
 	SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
 	// SDL3 hides the system bars only for a fullscreen window.
 	flags |= SDL_WINDOW_FULLSCREEN;

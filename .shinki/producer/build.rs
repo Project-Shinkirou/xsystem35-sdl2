@@ -10,7 +10,11 @@ fn run(cmd: &mut Command) {
 
 fn main() {
     let target = env::var("TARGET").unwrap();
-    assert_eq!(target, "x86_64-unknown-linux-gnu");
+    let android = target.ends_with("-linux-android");
+    let mac = target.ends_with("-apple-darwin");
+    let arch = target.split('-').next().unwrap();
+    assert!(matches!(arch, "aarch64" | "x86_64"));
+    assert!(android || mac || target == "x86_64-unknown-linux-gnu");
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
@@ -19,6 +23,8 @@ fn main() {
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let build = out.join("cmake");
     println!("cargo:rerun-if-env-changed=SHINKI_COREKIT");
+    println!("cargo:rerun-if-env-changed=ANDROID_NDK_HOME");
+    println!("cargo:rerun-if-env-changed=SHINKI_EMU_ANDROID_NATIVE_API");
     println!("cargo:rerun-if-changed=build.rs");
     println!(
         "cargo:rerun-if-changed={}",
@@ -37,7 +43,26 @@ fn main() {
     ] {
         println!("cargo:rerun-if-changed={}", root.join(input).display());
     }
-    run(Command::new("cmake")
+    let mut configure = Command::new("cmake");
+    if android {
+        let ndk = PathBuf::from(env::var_os("ANDROID_NDK_HOME").expect("Android NDK"));
+        let toolchain = ndk.join("build/cmake/android.toolchain.cmake");
+        let api = env::var("SHINKI_EMU_ANDROID_NATIVE_API").unwrap_or("28".into());
+        let abi = if arch == "aarch64" {
+            "arm64-v8a"
+        } else {
+            "x86_64"
+        };
+        configure
+            .arg(format!("-DCMAKE_TOOLCHAIN_FILE={}", toolchain.display()))
+            .arg(format!("-DANDROID_ABI={abi}"))
+            .arg(format!("-DANDROID_PLATFORM=android-{api}"))
+            .arg("-DANDROID_STL=c++_static");
+    } else if mac {
+        let slice = if arch == "aarch64" { "arm64" } else { "x86_64" };
+        configure.arg(format!("-DCMAKE_OSX_ARCHITECTURES={slice}"));
+    }
+    run(configure
         .arg("-S")
         .arg(&root)
         .arg("-B")
@@ -59,24 +84,35 @@ fn main() {
         )));
     run(Command::new("cmake").arg("--build").arg(&build).args([
         "--parallel",
-        "2",
+        "1",
         "--target",
         "shinki_emu_xsystem35",
         "xsystem35",
     ]));
     let asset =
         |src: PathBuf, dest: &str| json!({"source":src.canonicalize().unwrap(),"dest":dest});
+    let ext = if mac { "dylib" } else { "so" };
     let library = build
-        .join("shinki/shinki_emu_xsystem35.so")
+        .join(format!("shinki/shinki_emu_xsystem35.{ext}"))
         .canonicalize()
         .unwrap();
+    let mut resources = vec![
+        asset(root.join("fonts/MTLc3m.ttf"), "Resources/fonts/MTLc3m.ttf"),
+        asset(root.join("fonts/mincho.ttf"), "Resources/fonts/mincho.ttf"),
+    ];
+    if !android {
+        resources.push(asset(build.join("src/xsystem35"), "Resources/xsystem35"));
+    }
+    let mut licenses = vec![
+        asset(root.join("COPYING"), "licenses/COPYING"),
+        asset(root.join("licenses"), "licenses/upstream"),
+    ];
+    if mac || android {
+        licenses.push(asset(build.join("notices"), "licenses/dependencies"));
+    }
     let report = json!({
         "plugin_id":"shinki-emu-xsystem35", "target":target,"artifact_kind":"native-shared","native_library":library,
-        "resources":[asset(build.join("src/xsystem35"), "Resources/xsystem35"),
-            asset(root.join("fonts/MTLc3m.ttf"), "Resources/fonts/MTLc3m.ttf"),
-            asset(root.join("fonts/mincho.ttf"), "Resources/fonts/mincho.ttf")],
-        "licenses":[asset(root.join("COPYING"),"licenses/COPYING"),
-            asset(root.join("licenses"),"licenses/upstream")]
+        "resources": resources, "licenses": licenses
     });
     fs::write(
         out.join("core-build.json"),

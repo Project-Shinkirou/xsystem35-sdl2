@@ -1,21 +1,59 @@
-"""Read-only Linux build. CoreKit consumes the Cargo log and validates closure."""
+"""Build one reviewed native target. CoreKit resolves the Cargo closure."""
 import argparse
 import json
 import os
 from pathlib import Path
 import subprocess
+import platform
+import re
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = "x86_64-unknown-linux-gnu"
+TARGETS = [row["target"] for row in json.loads((ROOT / ".shinki/targets.json").read_bytes())]
+
+
+def inspect_android(library, target):
+    ndk = Path(os.environ["ANDROID_NDK_HOME"])
+    host = {"win32": "windows", "darwin": "darwin", "linux": "linux"}[sys.platform]
+    tools = ndk / f"toolchains/llvm/prebuilt/{host}-x86_64/bin"
+    readelf = tools / ("llvm-readelf.exe" if host == "windows" else "llvm-readelf")
+    info = subprocess.check_output([readelf, "-h", "-d", "--dyn-syms", "--wide", library],
+                                   text=True)
+    machine = "AArch64" if target.startswith("aarch64") else "Advanced Micro Devices X86-64"
+    if not re.search(r"Machine:\s+" + re.escape(machine), info):
+        raise RuntimeError("unexpected ELF machine")
+    if not re.search(r"FUNC\s+GLOBAL\s+DEFAULT\s+\d+\s+shinki_emu_query$", info, re.M):
+        raise RuntimeError("missing Android ABI export")
+    deps = set(re.findall(r"Shared library: \[(.*?)\]", info))
+    private = deps - {"libc.so", "libm.so", "libdl.so", "liblog.so", "libz.so", "libandroid.so"}
+    if private:
+        raise RuntimeError(f"unexpected private Android imports: {private}")
+
+
+def inspect_mac(image, target, core):
+    arch = "arm64" if target.startswith("aarch64") else "x86_64"
+    if subprocess.check_output(["lipo", "-archs", image], text=True).strip() != arch:
+        raise RuntimeError(f"wrong macOS architecture for {image}")
+    if core:
+        exports = subprocess.check_output(["nm", "-gU", image], text=True)
+        if not re.search(r"\b_shinki_emu_query$", exports, re.M):
+            raise RuntimeError("missing macOS ABI export")
+    else:
+        imports = subprocess.check_output(["otool", "-L", image], text=True).splitlines()[1:]
+        for entry in imports:
+            if not entry.strip().startswith(("/usr/lib/", "/System/Library/")):
+                raise RuntimeError(f"non-system worker dependency: {entry}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--target", required=True, choices=[TARGET])
+    parser.add_argument("--target", required=True, choices=TARGETS)
     parser.add_argument("--mode", required=True, choices=["standalone"])
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    if os.environ.get("GITHUB_ACTIONS") == "true":
+    linux = args.target.endswith("-linux-gnu")
+    mac = args.target.endswith("-apple-darwin")
+    if linux and os.environ.get("GITHUB_ACTIONS") == "true" and Path("/etc/debian_version").exists():
         subprocess.run(["sudo", "apt-get", "install", "-y", "--no-install-recommends",
                         "pax-utils", "python3-pyelftools", "libsdl2-dev",
                         "libsdl2-mixer-dev", "libportmidi-dev", "libwebp-dev",
@@ -35,15 +73,43 @@ def main():
                and (Path(msg["out_dir"]) / "core-build.json").is_file()]
     report, = reports
     manifest = json.loads(report.read_bytes())
+    if manifest["target"] != args.target or manifest["plugin_id"] != "shinki-emu-xsystem35":
+        raise RuntimeError("unexpected producer identity")
     library = Path(manifest["native_library"])
+    if not linux:
+        if mac:
+            inspect_mac(library, args.target, True)
+            worker, = (Path(row["source"]) for row in manifest["resources"]
+                       if row["dest"] == "Resources/xsystem35")
+            if not os.access(worker, os.X_OK):
+                raise RuntimeError("xsystem35 worker lost its executable bit")
+            inspect_mac(worker, args.target, False)
+        else:
+            inspect_android(library, args.target)
+        # Only platform imports remain. Static library notices are in core-build.json.
+        inputs = dict(runtime=[], licenses=[], package_files=[], ndk_openmp=False)
+        report.with_name("native-inputs.json").write_text(json.dumps(inputs), encoding="utf-8")
+        if not mac or platform.machine() != ("arm64" if args.target.startswith("aarch64") else "x86_64"):
+            print(f"Static checks passed. Cross-target load skipped for {args.target}.")
+            return
+    if os.environ.get("SHINKI_VERIFY_DYNAMIC_LOAD") != "false":
+        describe_native(kit, args.out, library)
+    if linux:
+        linux_inputs(report, manifest, library)
+
+
+def describe_native(kit, out, library):
     # Match the complete native descriptor against the reviewed candidate.
     runtime = json.loads((ROOT / ".shinki/runtime.json").read_bytes())
     implementation, = runtime["implementations"]
-    describe = args.out.resolve() / "describe-core"
+    describe = out.resolve() / "describe-core"
     subprocess.run(["cc", "-std=c11", "-I", kit / "Source/FamilyApi/shinki-emu-abi/include",
                     kit / "tools/core-ci/describe_core.c", "-ldl", "-o", describe], check=True)
     subprocess.run([describe, library, implementation["plugin_id"], implementation["family_id"],
                     runtime["display_name"], "0.1.0"], check=True)
+
+
+def linux_inputs(report, manifest, library):
     # Only offer ELF dependencies to CoreKit. Its resolver decides the final closure.
     deps = set()
     worker, = [Path(row["source"]) for row in manifest["resources"]

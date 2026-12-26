@@ -11,6 +11,13 @@
 #include <shinki_cpu_bytes.hpp>
 #include <string_view>
 #include <thread>
+#ifdef SHINKI_EMBEDDED
+#include <atomic>
+extern "C" int xs35_run(Link *, const char *, const char *, const char *, const char *);
+// The upstream VM has process-global allocations. A fresh image is required
+// for a new game, just as on the desktop where each open spawns a worker.
+static std::atomic_flag entered = ATOMIC_FLAG_INIT;
+#endif
 #ifdef SHINKI_WORKER
 #include <emscripten.h>
 #define EXPORT EMSCRIPTEN_KEEPALIVE
@@ -25,7 +32,12 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #define EXPORT __attribute__((visibility("default")))
+#ifdef __APPLE__
+#include <crt_externs.h>
+#define environ (*_NSGetEnviron())
+#else
 extern char **environ;
+#endif
 #endif
 namespace fs = std::filesystem;
 using namespace std::chrono_literals;
@@ -192,14 +204,23 @@ struct Session {
   ~Session();
 #else
   std::thread pump;
-#ifdef _WIN32
+#ifdef SHINKI_EMBEDDED
+  std::thread engine;
+  std::unique_ptr<Link> bus;
+#elif defined(_WIN32)
   HANDLE map = nullptr, child = nullptr;
 #else
   pid_t child = 0;
 #endif
+#ifdef SHINKI_EMBEDDED
+  std::atomic<int> exitcode{-1};
+#else
   int exitcode = -1;
+#endif
   bool running() {
-#ifdef _WIN32
+#ifdef SHINKI_EMBEDDED
+    return engine.joinable() && exitcode.load() < 0;
+#elif defined(_WIN32)
     if (!child)
       return false;
     DWORD code = 1;
@@ -231,6 +252,10 @@ struct Session {
     cancel();
     if (pump.joinable())
       pump.join();
+#ifdef SHINKI_EMBEDDED
+    if (engine.joinable())
+      engine.join();
+#else
     for (int i = 0; i < 100 && running(); i++)
       std::this_thread::sleep_for(10ms);
 #ifdef _WIN32
@@ -254,8 +279,22 @@ struct Session {
     if (!name.empty())
       shm_unlink(name.c_str());
 #endif
+#endif
   }
   void start(fs::path game, fs::path save) {
+#ifdef SHINKI_EMBEDDED
+    auto fonts = module_dir() / "Resources/fonts";
+    auto gothic = fonts / "MTLc3m.ttf", mincho = fonts / "mincho.ttf";
+    if (!fs::is_regular_file(gothic) || !fs::is_regular_file(mincho))
+      throw 1;
+    bus = std::make_unique<Link>();
+    l = bus.get();
+    if (entered.test_and_set())
+      throw 1;
+    engine = std::thread([this, game, save, gothic, mincho] {
+      exitcode.store(xs35_run(l, game.c_str(), save.c_str(), gothic.c_str(), mincho.c_str()));
+    });
+#else
     auto id = "xs35-" + std::to_string(std::random_device{}()) + "-" +
               std::to_string(std::random_device{}());
 #ifdef _WIN32
@@ -302,6 +341,12 @@ struct Session {
     if (fs::is_regular_file(dir / "Resources/xsystem35"))
       dir /= "Resources";
     auto exe = (dir / "xsystem35").string();
+    // The ZIP and artifact transport can normalize resource modes to 0644.
+    // Restore only the owner execute bit on the installed worker itself.
+    if (!fs::is_regular_file(fs::symlink_status(exe)))
+      throw 1;
+    if (access(exe.c_str(), X_OK) != 0)
+      fs::permissions(exe, fs::perms::owner_exec, fs::perm_options::add);
     auto gothic = (dir / "fonts/MTLc3m.ttf").string();
     auto mincho = (dir / "fonts/mincho.ttf").string();
     const char *args[] = {exe.c_str(), id.c_str(), game.c_str(), "-savedir",
@@ -312,6 +357,7 @@ struct Session {
                     environ))
       throw 1;
     child = pid;
+#endif
 #endif
     if (audio.write)
       pump = std::thread([this] {

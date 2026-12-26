@@ -1,4 +1,4 @@
-name: CoreKit Linux candidate
+name: CoreKit native candidates
 on:
   pull_request:
     branches: [shinki]
@@ -13,14 +13,36 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.inventory.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: inventory
+        shell: python
+        run: |
+          import json, os
+          from pathlib import Path
+          rows = json.loads(Path(".shinki/targets.json").read_bytes())
+          if os.environ["GITHUB_EVENT_NAME"] == "pull_request":
+              rows = rows[:1]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
+              print("matrix=" + json.dumps({"include": rows}), file=stream)
   candidate:
-    uses: Project-Shinkirou/ShinkiEMU-CoreKit/.github/workflows/core-ci.yml@75a344142dff795d7978b09b820eb8bed7922f78
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    uses: Project-Shinkirou/ShinkiEMU-CoreKit/.github/workflows/core-ci.yml@66288dd7093d75e70b40e1a18ab2f7f820bfded9
     with:
-      corekit-rev: 75a344142dff795d7978b09b820eb8bed7922f78
+      corekit-rev: 66288dd7093d75e70b40e1a18ab2f7f820bfded9
       candidate-only: true
       platform-setup: true
-      runner: ubuntu-24.04
-      target: x86_64-unknown-linux-gnu
+      runner: ${{ matrix.runner }}
+      target: ${{ matrix.target }}
       mode: standalone
       plugin-id: shinki-emu-xsystem35
       producer: xsystem35-sdl2-producer

@@ -9,11 +9,18 @@ extern void sys_exit(int code);
 #include <unistd.h>
 #endif
 static Link *bus;
-#ifdef SHINKI_WORKER
+#if defined(SHINKI_WORKER) || defined(SHINKI_EMBEDDED)
 void xs35_bind(Link *p) { bus = p; }
 #endif
 void bridge_init(const char *name) {
-#ifdef SHINKI_WORKER
+#ifdef SHINKI_EMBEDDED
+  (void)name;
+  SDL_SetMainReady();
+  SDL_SetHintWithPriority(SDL_HINT_AUDIODRIVER, "dummy", SDL_HINT_OVERRIDE);
+  SDL_SetHintWithPriority(SDL_HINT_VIDEODRIVER, "dummy", SDL_HINT_OVERRIDE);
+  SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER, "software", SDL_HINT_OVERRIDE);
+  SDL_SetHintWithPriority(SDL_HINT_NO_SIGNAL_HANDLERS, "1", SDL_HINT_OVERRIDE);
+#elif defined(SHINKI_WORKER)
   (void)name;
   SDL_SetMainReady();
   SDL_SetHint(SDL_HINT_EMSCRIPTEN_ASYNCIFY, "0");
@@ -34,11 +41,13 @@ void bridge_init(const char *name) {
   if (bus == MAP_FAILED)
     exit(71);
 #endif
+#ifndef SHINKI_EMBEDDED
   SDL_setenv("SDL_AUDIODRIVER", "dummy", 1);
   SDL_setenv("SDL_VIDEODRIVER", "dummy", 1);
   SDL_setenv("SDL_RENDER_DRIVER", "software", 1);
   SDL_setenv("SDL_AUDIO_DRIVER", "dummy", 1);
   SDL_setenv("SDL_VIDEO_DRIVER", "dummy", 1);
+#endif
 }
 void bridge_pcm(void *ctx, Uint8 *stream, int bytes) {
   (void)ctx;

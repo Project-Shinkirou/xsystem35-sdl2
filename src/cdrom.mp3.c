@@ -116,7 +116,7 @@ static bool cdrom_start(int trk, int loop) {
 		music = NULL;
 	}
 
-#ifdef __ANDROID__
+#if defined(__ANDROID__) && !defined(SHINKI_EMBEDDED)
 	// mixer_music_load_file() opens the file with SDL_IOFromFile(), which
 	// requires an absolute path on Android.
 	char path[PATH_MAX];

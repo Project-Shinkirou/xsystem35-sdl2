@@ -461,12 +461,16 @@ static void registerGameFiles(void) {
 		fc_init(nact->files.save_path);
 }
 
+#ifdef SHINKI_EMBEDDED
+int xs35_main(int argc, char **argv) {
+#else
 int main(int argc, char **argv) {
+#endif
 #ifdef HAVE_SIGACTION
 	sys_set_signalhandler(SIGINT, SIG_IGN);
 #endif
 	
-#ifdef __ANDROID__
+#if defined(__ANDROID__) && !defined(SHINKI_EMBEDDED)
 	// Handle -gamedir option here so that .xsys35rc is loaded from that directory.
 	if (strcmp(argv[1], "-gamedir") == 0)
 		chdir(argv[2]);
@@ -475,7 +479,9 @@ int main(int argc, char **argv) {
 #ifdef SHINKI_CORE
     if (argc < 3) return 64;
     bridge_init(argv[1]);
+#ifndef SHINKI_EMBEDDED
     if (chdir(argv[2])) return 65;
+#endif
     argv += 2;
     argc -= 2;
 #endif
