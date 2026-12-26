@@ -2,10 +2,29 @@
   "plugin_id": "shinki-emu-xsystem35",
   "family_id": "system35",
   "display_name": "xsystem35-sdl2",
-  "version": "0.1.0",
+  "version": "2.20.0-shinki-1",
   "target": "wasm32-unknown-emscripten",
   "abi_layout": "53484b4900040002",
   "license": "GPL-2.0-or-later",
-  "licenses": ["COPYING","licenses/MTLc3m.txt","licenses/mincho.txt","licenses/microui.txt","licenses/nanojpeg.txt"],
-  "userFiles": ["save/","patton/"]
+  "licenses": [
+    "COPYING",
+    "licenses/MTLc3m.txt",
+    "licenses/mincho.txt",
+    "licenses/microui.txt",
+    "licenses/nanojpeg.txt",
+    ".local/corekit-web/package/SDL2.txt",
+    ".local/corekit-web/package/SDL2_mixer.txt",
+    ".local/corekit-web/package/FreeType.txt",
+    ".local/corekit-web/package/FreeType-GPL.txt",
+    ".local/corekit-web/package/mpg123.txt",
+    ".local/corekit-web/package/ogg.txt",
+    ".local/corekit-web/package/vorbis.txt",
+    ".local/corekit-web/package/zlib.txt",
+    ".local/corekit-web/package/WebP.txt",
+    ".local/corekit-web/package/WebP-patents.txt"
+  ],
+  "userFiles": [
+    "save/",
+    "patton/"
+  ]
 }

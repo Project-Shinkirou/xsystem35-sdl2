@@ -83,8 +83,20 @@ file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/notices/SDL2_mixer/stb_vorbis.txt" "${no
 add_library(sdl ALIAS SDL2-static)
 add_library(sdl_mixer ALIAS SDL2_mixer)
 add_library(freetype2 ALIAS freetype)
-add_library(zlib INTERFACE)
-target_link_libraries(zlib INTERFACE z)
+if(MINGW)
+  FetchContent_Declare(zlib_src
+    URL https://zlib.net/fossils/zlib-1.3.1.tar.gz
+    URL_HASH SHA256=9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23
+    SOURCE_SUBDIR shinki-static)
+  FetchContent_MakeAvailable(zlib_src)
+  file(GLOB zlib_sources "${zlib_src_SOURCE_DIR}/*.c")
+  add_library(zlib STATIC ${zlib_sources})
+  target_include_directories(zlib PUBLIC "${zlib_src_SOURCE_DIR}")
+  configure_file("${zlib_src_SOURCE_DIR}/LICENSE" notices/zlib.txt COPYONLY)
+else()
+  add_library(zlib INTERFACE)
+  target_link_libraries(zlib INTERFACE z)
+endif()
 if(ANDROID)
   find_library(ndk_log log REQUIRED)
   add_compile_definitions(SHINKI_EMBEDDED SDL_MAIN_HANDLED)

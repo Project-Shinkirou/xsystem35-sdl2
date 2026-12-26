@@ -12,9 +12,10 @@ fn main() {
     let target = env::var("TARGET").unwrap();
     let android = target.ends_with("-linux-android");
     let mac = target.ends_with("-apple-darwin");
+    let windows = target == "x86_64-pc-windows-msvc";
     let arch = target.split('-').next().unwrap();
     assert!(matches!(arch, "aarch64" | "x86_64"));
-    assert!(android || mac || target == "x86_64-unknown-linux-gnu");
+    assert!(android || mac || windows || target == "x86_64-unknown-linux-gnu");
     // Keep Cargo's absolute spelling. A Windows verbatim path prevents NDK
     // Clang from resolving modules/../src when CMake assembles include flags.
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -46,7 +47,13 @@ fn main() {
         println!("cargo:rerun-if-changed={}", root.join(input).display());
     }
     let mut configure = Command::new("cmake");
-    if android {
+    if windows {
+        configure.args([
+            "-DCMAKE_C_COMPILER=gcc",
+            "-DCMAKE_CXX_COMPILER=g++",
+            "-DCMAKE_RC_COMPILER=windres",
+        ]);
+    } else if android {
         let ndk = PathBuf::from(env::var_os("ANDROID_NDK_HOME").expect("Android NDK"));
         let toolchain = ndk.join("build/cmake/android.toolchain.cmake");
         let api = env::var("SHINKI_EMU_ANDROID_NATIVE_API").unwrap_or("28".into());
@@ -94,7 +101,13 @@ fn main() {
     ]));
     let asset =
         |src: PathBuf, dest: &str| json!({"source":src.canonicalize().unwrap(),"dest":dest});
-    let ext = if mac { "dylib" } else { "so" };
+    let ext = if mac {
+        "dylib"
+    } else if windows {
+        "dll"
+    } else {
+        "so"
+    };
     let library = build
         .join(format!("shinki/shinki_emu_xsystem35.{ext}"))
         .canonicalize()
@@ -103,14 +116,19 @@ fn main() {
         asset(root.join("fonts/MTLc3m.ttf"), "Resources/fonts/MTLc3m.ttf"),
         asset(root.join("fonts/mincho.ttf"), "Resources/fonts/mincho.ttf"),
     ];
-    if !android {
+    if windows {
+        resources.push(asset(
+            build.join("src/xsystem35.exe"),
+            "Resources/xsystem35.exe",
+        ));
+    } else if !android {
         resources.push(asset(build.join("src/xsystem35"), "Resources/xsystem35"));
     }
     let mut licenses = vec![
         asset(root.join("COPYING"), "licenses/COPYING"),
         asset(root.join("licenses"), "licenses/upstream"),
     ];
-    if mac || android {
+    if mac || android || windows {
         licenses.push(asset(build.join("notices"), "licenses/dependencies"));
     }
     let report = json!({

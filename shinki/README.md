@@ -8,12 +8,11 @@ The historical Manager 0.7.0 tag 7adbee3900d7bdc53e78d1cd34730be0cc73b5e2 pins S
 
 ## CoreKit candidate check
 
-Pull requests to shinki and manual checks use the pinned CoreKit
-core-ci.yml in candidate-only mode. The Linux x86-64 job checks the
-native ABI v4 descriptor and the dependency and license closure. It
-does not stage a release, upload binaries, create tags or update a catalog.
-Cargo version 0.0.0 identifies the unpublished build helper. The adapter
-still reports its own 0.1.0 version.
+The [release inventory](platforms.md) explains the seven targets, the
+upstream baseline and the relationship between the public tag and
+source-derived identity. Pull requests use Linux x86-64. Manual verification
+stages the full set through the pinned CoreKit workflow without publishing.
+Cargo version 0.0.0 identifies the unpublished build helper.
 
 On Ubuntu 24.04 install CMake, Ninja, GCC, Rust, Python 3, pax-utils,
 python3-pyelftools, libsdl2-dev, libsdl2-mixer-dev, libportmidi-dev,
@@ -58,7 +57,7 @@ Packaging uses Python pefile to follow PE imports and delay imports, then hashes
 | Lifecycle | Worker stop flag, bounded graceful quit, forced fallback, audio thread join | First frame required within 15 seconds. Session open, repeated close cycles and saves require real sample validation. |
 | Linux/macOS | Same C++ adapter with posix_spawn and private shared memory | Linux engine link, ABI, POSIX transport and ZIP modes passed. System dependencies required. Manager extraction and macOS unverified. |
 | Android | Upstream Android uses SDL3 | Full upstream NDK arm64 library linked. No Manager entry point. Needs an in-process SDL3 lifecycle and host surface binding. |
-| Web | [kichikuou/web](https://github.com/kichikuou/web/tree/a8dce53d771e637d793336d6f8babb8fd0e06e98) shell/moduleloader.ts, loader.ts and datafile.ts | web-files.mjs implements gameFiles preRun, readAt, Gothic loading, save and patton sync for Worker storage. Complete WASM link and Chrome module Worker installation, readback, ABI and empty open passed with candidate Manager distribution logic. See [platform checks](platforms.md). |
+| Web | [kichikuou/web](https://github.com/kichikuou/web/tree/a8dce53d771e637d793336d6f8babb8fd0e06e98) shell/moduleloader.ts, loader.ts and datafile.ts | adapter.js implements gameFiles preRun, readAt, Gothic loading, save and patton sync for Worker storage. See the historical [platform checks](platforms.md) for earlier builds. |
 
 ## Manager coordination
 

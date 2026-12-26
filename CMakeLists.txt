@@ -120,7 +120,7 @@ if (EMSCRIPTEN)
   fetch_webp()
   set(HAVE_WEBP 1)
 
-elseif (SHINKI_CORE AND (ANDROID OR APPLE))
+elseif (SHINKI_CORE AND (ANDROID OR APPLE OR MINGW))
   include(shinki/static-deps.cmake)
 elseif (ANDROID)
   if (NOT XSYSTEM35_SDL_VERSION STREQUAL "3")

@@ -1,12 +1,30 @@
 # Additional platform checkpoint
 
-## CoreKit native candidate inventory
+## CoreKit release inventory
 
 The reviewed producer base is 9454f8b21a22aaf867f5698e6ab1ade01b2c7652.
 The latest included upstream release is v2.20.0. Its ancestor check against
 4cabebfdfe97a0aaeffc16acb2c3db112465f5a6 passed. v2.21.0 is not an ancestor.
-Use .shinki/targets.json for the read-only native candidates. Existing
-Windows and Web 0.1.0 packages remain separate. No new tag is allocated.
+The nearest tag v2.20.0 resolves to fbeb9a780e63d27a77f607522ee68f29423946d1.
+The proposed first fork release 2.20.0-shinki-1 retains the public
+shinki-emu-xsystem35 ID and system35 implementation. The master branch
+identity in .shinki/release-attribution.json names the exact imported commit.
+CoreKit derives a branch-master digest for core.json from this identity,
+the shinki commit and revision 1. The native descriptor and source Web
+descriptor use the release tag. The Cargo version belongs to the build helper.
+The existing 0.1.0 assets remain unchanged.
+
+The workflow reads .shinki/targets.json once for six native and one Web target.
+Pull requests run only the Linux job. Manual runs stage and verify without
+publishing. Only a newly created reviewed release tag enables the common
+publisher, which requires all seven receipts for the same source revision.
+Windows uses an x64 MinGW-w64 native worker and C ABI DLL with static SDL2,
+FreeType, SDL2_mixer, zlib and WebP. Cargo supplies the Windows MSVC host
+package. The worker lives in Resources and is inspected separately from
+the DLL. The Web entry uses the Manager package_core builder and then the
+CoreKit stage_web verifier. The tracked adapter includes the file bootstrap.
+Its fixed notice paths under .local/corekit-web are populated from the ports
+and library sources used for the build.
 
 The macOS dylib and native worker target one explicit architecture per job.
 The worker uses the same shared-memory and input, save, caption, CPU frame

@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import platform
 import re
+import shutil
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,12 +46,45 @@ def inspect_mac(image, target, core):
                 raise RuntimeError(f"non-system worker dependency: {entry}")
 
 
+def inspect_windows(image, core):
+    header = subprocess.check_output(["objdump", "-f", image], text=True)
+    if "file format pei-x86-64" not in header:
+        raise RuntimeError(f"expected PE x64 image: {image}")
+    imports = subprocess.check_output(["objdump", "-p", image], text=True)
+    if core and not re.search(r"\bshinki_emu_query\s*$", imports, re.M):
+        raise RuntimeError("missing Windows ABI export")
+    # The executable is a resource, so inspect its import table independently.
+    for name in re.findall(r"DLL Name:\s+(\S+)", imports):
+        if not name.lower().startswith(("api-ms-win-", "ext-ms-win-")) and not (
+                Path(os.environ["SystemRoot"]) / "System32" / name).is_file():
+            raise RuntimeError(f"non-system Windows dependency: {name}")
+
+
+def build_web(out):
+    kit = Path(os.environ["SHINKI_COREKIT_ROOT"]).resolve()
+    manager = Path(os.environ["SHINKI_WEB_MANAGER"]).resolve()
+    work = ROOT / ".local/corekit-web"
+    env = dict(os.environ, EM_CACHE=str(ROOT / ".local/system35-emcache"))
+    subprocess.run([sys.executable, "-B", ROOT / "shinki/worker.py", kit, work,
+                    "--manager", manager], cwd=ROOT, env=env, check=True)
+    out.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(work / "dist/v2/shinki-emu-xsystem35-web.zip", out / "core.zip")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", required=True, choices=TARGETS)
     parser.add_argument("--mode", required=True, choices=["standalone"])
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
+    if args.target == "wasm32-unknown-emscripten":
+        build_web(args.out.resolve())
+        return
+    windows = args.target.endswith("-windows-msvc")
+    if windows and (sys.platform != "win32" or
+                    subprocess.check_output(["gcc", "-dumpmachine"], text=True).strip()
+                    != "x86_64-w64-mingw32"):
+        raise RuntimeError("Windows requires native x64 MinGW-w64 in PATH")
     linux = args.target.endswith("-linux-gnu")
     mac = args.target.endswith("-apple-darwin")
     if linux and os.environ.get("GITHUB_ACTIONS") == "true" and Path("/etc/debian_version").exists():
@@ -77,7 +111,12 @@ def main():
         raise RuntimeError("unexpected producer identity")
     library = Path(manifest["native_library"])
     if not linux:
-        if mac:
+        if windows:
+            worker, = (Path(row["source"]) for row in manifest["resources"]
+                       if row["dest"] == "Resources/xsystem35.exe")
+            inspect_windows(library, True)
+            inspect_windows(worker, False)
+        elif mac:
             inspect_mac(library, args.target, True)
             worker, = (Path(row["source"]) for row in manifest["resources"]
                        if row["dest"] == "Resources/xsystem35")
@@ -89,7 +128,8 @@ def main():
         # Only platform imports remain. Static library notices are in core-build.json.
         inputs = dict(runtime=[], licenses=[], package_files=[], ndk_openmp=False)
         report.with_name("native-inputs.json").write_text(json.dumps(inputs), encoding="utf-8")
-        if not mac or platform.machine() != ("arm64" if args.target.startswith("aarch64") else "x86_64"):
+        if not windows and (not mac or platform.machine() != (
+                "arm64" if args.target.startswith("aarch64") else "x86_64")):
             print(f"Static checks passed. Cross-target load skipped for {args.target}.")
             return
     if os.environ.get("SHINKI_VERIFY_DYNAMIC_LOAD") != "false":
@@ -102,11 +142,14 @@ def describe_native(kit, out, library):
     # Match the complete native descriptor against the reviewed candidate.
     runtime = json.loads((ROOT / ".shinki/runtime.json").read_bytes())
     implementation, = runtime["implementations"]
-    describe = out.resolve() / "describe-core"
-    subprocess.run(["cc", "-std=c11", "-I", kit / "Source/FamilyApi/shinki-emu-abi/include",
-                    kit / "tools/core-ci/describe_core.c", "-ldl", "-o", describe], check=True)
+    windows = sys.platform == "win32"
+    describe = out.resolve() / ("describe-core.exe" if windows else "describe-core")
+    flags = ["-municode", "-static"] if windows else ["-ldl"]
+    subprocess.run(["gcc" if windows else "cc", "-std=c11", "-I",
+                    kit / "Source/FamilyApi/shinki-emu-abi/include",
+                    kit / "tools/core-ci/describe_core.c", *flags, "-o", describe], check=True)
     subprocess.run([describe, library, implementation["plugin_id"], implementation["family_id"],
-                    runtime["display_name"], "0.1.0"], check=True)
+                    runtime["display_name"], "2.20.0-shinki-1"], check=True)
 
 
 def linux_inputs(report, manifest, library):

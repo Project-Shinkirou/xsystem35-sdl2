@@ -1,5 +1,7 @@
-name: CoreKit native candidates
+name: CoreKit verification and release
 on:
+  push:
+    tags: ['2.20.0-shinki-1']
   pull_request:
     branches: [shinki]
     paths-ignore: ['**/*.md']
@@ -14,35 +16,64 @@ concurrency:
 
 jobs:
   plan:
+    if: github.repository == 'Project-Shinkirou/xsystem35-sdl2' && (github.event_name != 'push' || github.event.created)
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.inventory.outputs.matrix }}
+      targets: ${{ steps.inventory.outputs.targets }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 0
       - id: inventory
         shell: python
         run: |
-          import json, os
+          import json, os, subprocess
           from pathlib import Path
           rows = json.loads(Path(".shinki/targets.json").read_bytes())
+          targets = [row["target"] for row in rows]
+          assert len(set(targets)) == len(rows) == 7
+          allocation = json.loads(Path(".shinki/release-attribution.json").read_bytes())
+          upstream = allocation["upstream_identity"]["commit"]
+          assert upstream == "4cabebfdfe97a0aaeffc16acb2c3db112465f5a6"
+          release = "2.20.0-shinki-" + str(allocation["release_sequence"])
+          assert json.loads(Path("shinki/web.json").read_bytes())["version"] == release
+          if os.environ["GITHUB_EVENT_NAME"] == "push":
+              assert os.environ["GITHUB_REF_NAME"] == release
+              subprocess.run(["git", "merge-base", "--is-ancestor", "fbeb9a780e63d27a77f607522ee68f29423946d1", upstream], check=True)
+              subprocess.run(["git", "merge-base", "--is-ancestor", upstream, "HEAD"], check=True)
           if os.environ["GITHUB_EVENT_NAME"] == "pull_request":
               rows = rows[:1]
           with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
               print("matrix=" + json.dumps({"include": rows}), file=stream)
-  candidate:
+              print("targets=" + json.dumps(targets), file=stream)
+  build:
     needs: plan
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    uses: Project-Shinkirou/ShinkiEMU-CoreKit/.github/workflows/core-ci.yml@66288dd7093d75e70b40e1a18ab2f7f820bfded9
+    uses: Project-Shinkirou/ShinkiEMU-CoreKit/.github/workflows/core-ci.yml@ef9470d5df4487caa0b1592a5397ab6edd6dd2ec
     with:
-      corekit-rev: 66288dd7093d75e70b40e1a18ab2f7f820bfded9
-      candidate-only: true
+      corekit-rev: ef9470d5df4487caa0b1592a5397ab6edd6dd2ec
+      attribution: .shinki/release-attribution.json
+      upload: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.event.created }}
       platform-setup: true
       runner: ${{ matrix.runner }}
       target: ${{ matrix.target }}
       mode: standalone
       plugin-id: shinki-emu-xsystem35
       producer: xsystem35-sdl2-producer
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
+    needs: [plan, build]
+    permissions:
+      actions: read
+      contents: write
+    uses: Project-Shinkirou/ShinkiEMU-CoreKit/.github/workflows/core-publish.yml@ef9470d5df4487caa0b1592a5397ab6edd6dd2ec
+    with:
+      corekit-rev: ef9470d5df4487caa0b1592a5397ab6edd6dd2ec
+      attribution: .shinki/release-attribution.json
+      plugin-id: shinki-emu-xsystem35
+      targets: ${{ needs.plan.outputs.targets }}
+      artifact-pattern: 'standalone-shinki-emu-xsystem35-*'

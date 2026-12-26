@@ -83,7 +83,7 @@ static S describe(ShinkiEmuDescriptor *d, E *) {
   d->family_id = bytes("system35");
   d->family_name = bytes("AliceSoft System 3.5-3.9");
   d->display_name = bytes("xsystem35-sdl2");
-  d->version = bytes("0.1.0");
+  d->version = bytes("2.20.0-shinki-1");
   d->behavior = behavior;
   d->formats = &fmt;
   d->format_count = 1;
@@ -308,6 +308,8 @@ struct Session {
     if (!l)
       throw 1;
     auto exe = module_dir() / L"xsystem35.exe";
+    if (fs::is_regular_file(module_dir() / L"Resources/xsystem35.exe"))
+      exe = module_dir() / L"Resources/xsystem35.exe";
     auto args = L"\"" + exe.wstring() + L"\" " +
                 std::wstring(id.begin(), id.end()) + L" \"" + game.wstring() +
                 L"\" -savedir \"" + save.wstring() + L"\" -Me";

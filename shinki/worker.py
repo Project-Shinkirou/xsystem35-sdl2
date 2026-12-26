@@ -72,16 +72,19 @@ def run(cmd):
     subprocess.run(cmd,env=env,check=True)
 if not (Path(env['EM_CACHE'])/'ports/sdl2/SDL-release-2.32.10/src/video/SDL_video.c').is_file():
     run(['embuilder','build','sdl2'])
+webp = work.parent/'libwebp-1.5.0'
+preseed = ['-DFETCHCONTENT_SOURCE_DIR_LIBWEBP='+str(webp)] if webp.is_dir() else []
+if not preseed:
+    webp = build/'_deps/libwebp-src'
 run(['emcmake','cmake','-G','Ninja','-S',str(source),'-B',str(build),
      '-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY','-DCMAKE_BUILD_TYPE=MinSizeRel','-DXSYSTEM35_SDL_VERSION=2',
-     '-DCOREKIT='+kit.as_posix(),'-DFETCHCONTENT_SOURCE_DIR_LIBWEBP='+str(work.parent/'libwebp-1.5.0')])
+     '-DCOREKIT='+kit.as_posix(), *preseed])
 run(['cmake','--build',str(build),'--target','xsystem35','-j2'])
 package.mkdir(exist_ok=True)
 shutil.copyfile(build/'src/xsystem35.wasm',package/'core_bg.wasm')
 (package/'core.js').write_bytes(b'\n'.join(p.read_bytes() for p in
     [build/'src/xsystem35.js',browser/'bindings.js',browser/'portable.js']))
-(package/'adapter.js').write_bytes(b'\n'.join((root/'shinki'/p).read_bytes() for p in
-    ['web-files.mjs','adapter.js']))
+shutil.copyfile(root/'shinki/adapter.js',package/'adapter.js')
 shutil.copyfile(root/'shinki/web.json',package/'web.json')
 
 if args.manager:
@@ -98,14 +101,14 @@ if args.manager:
         'ogg': ports/'ogg/libogg-1.3.5/COPYING',
         'vorbis': ports/'vorbis/libvorbis-1.3.7/COPYING',
         'zlib': ports/'zlib/zlib-1.3.2/LICENSE',
-        'WebP': work.parent/'libwebp-1.5.0/COPYING',
-        'WebP-patents': work.parent/'libwebp-1.5.0/PATENTS',
+        'WebP': webp/'COPYING',
+        'WebP-patents': webp/'PATENTS',
     }
     for name, notice in notices.items():
         dest = package/(name+'.txt')
         shutil.copyfile(notice, dest)
-        spec['licenses'].append(dest.relative_to(root).as_posix())
-    descriptor.write_text(json.dumps(spec), encoding='utf8')
+        if dest.relative_to(root).as_posix() not in spec['licenses']:
+            raise ValueError('Use the reviewed .local/corekit-web staging directory')
     web=runpy.run_path(str(args.manager/'Platforms/Web/web.py'))
     out=work/'dist'
     out.mkdir(exist_ok=True)
