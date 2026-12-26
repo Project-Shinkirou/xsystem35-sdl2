@@ -11,7 +11,7 @@ if(ANDROID)
   target_sources(xsystem35 PRIVATE embedded.c)
   target_link_libraries(shinki_emu_xsystem35 PRIVATE xsystem35 dl log)
   target_link_options(shinki_emu_xsystem35 PRIVATE -Wl,--exclude-libs,ALL
-    -Wl,--wrap=exit,--wrap=fopen,--wrap=open,--wrap=opendir,--wrap=access)
+    -Wl,--wrap=exit,--wrap=fopen,--wrap=open,--wrap=__open_2,--wrap=opendir,--wrap=access)
 elseif(MINGW)
   target_link_options(shinki_emu_xsystem35 PRIVATE -static)
 elseif(UNIX)

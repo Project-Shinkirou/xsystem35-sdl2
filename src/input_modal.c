@@ -28,7 +28,7 @@
 #include "portab.h"
 #include "input_modal.h"
 
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) && !defined(SHINKI_EMBEDDED)
 
 #include "sdl_compat.h"
 #include <jni.h>

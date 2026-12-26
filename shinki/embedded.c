@@ -43,6 +43,13 @@ FILE *__wrap_fopen(const char *path, const char *mode) {
   return path ? __real_fopen(path, mode) : NULL;
 }
 extern int __real_open(const char *, int, ...);
+// Bionic's fortified two-argument open is used by mmap.c in release builds.
+extern int __real___open_2(const char *, int);
+int __wrap___open_2(const char *path, int flags) {
+  char buf[PATH_MAX];
+  path = resolve(buf, path, flags & (O_WRONLY | O_RDWR | O_TRUNC));
+  return path ? __real___open_2(path, flags) : -1;
+}
 int __wrap_open(const char *path, int flags, ...) {
   char buf[PATH_MAX];
   path = resolve(buf, path, flags & (O_CREAT | O_WRONLY | O_RDWR | O_TRUNC));
