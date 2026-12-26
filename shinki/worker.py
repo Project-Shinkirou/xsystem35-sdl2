@@ -71,8 +71,8 @@ if not env.get('EM_CACHE') or not Path(env['EM_CACHE']).resolve().is_relative_to
     raise SystemExit('Use an isolated fresh EM_CACHE for the SDL dummy driver')
 def run(cmd):
     subprocess.run(cmd,env=env,check=True)
-if not (Path(env['EM_CACHE'])/'ports/sdl2/SDL-release-2.32.10/src/video/SDL_video.c').is_file():
-    run(['embuilder','build','sdl2'])
+# Fresh caches need the sysroot's pkgconfig directory before SDL installs sdl2.pc.
+run(['embuilder','build','sysroot','sdl2'])
 webp = work.parent/'libwebp-1.5.0'
 preseed = ['-DFETCHCONTENT_SOURCE_DIR_LIBWEBP='+str(webp)] if webp.is_dir() else []
 if not preseed:
