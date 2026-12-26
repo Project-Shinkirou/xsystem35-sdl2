@@ -47,10 +47,12 @@ def inspect_mac(image, target, core):
 
 
 def inspect_windows(image, core):
-    header = subprocess.check_output(["objdump", "-f", image], text=True)
+    # MinGW objdump treats '?' in Windows extended paths as a wildcard.
+    path = str(image).removeprefix("\\\\?\\")
+    header = subprocess.check_output(["objdump", "-f", path], text=True)
     if "file format pei-x86-64" not in header:
         raise RuntimeError(f"expected PE x64 image: {image}")
-    imports = subprocess.check_output(["objdump", "-p", image], text=True)
+    imports = subprocess.check_output(["objdump", "-p", path], text=True)
     if core and not re.search(r"\bshinki_emu_query\s*$", imports, re.M):
         raise RuntimeError("missing Windows ABI export")
     # The executable is a resource, so inspect its import table independently.
